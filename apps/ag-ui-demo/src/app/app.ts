@@ -1,7 +1,7 @@
 import { HttpAgent } from '@ag-ui/client';
 import type { BaseEvent } from '@ag-ui/core';
 import { Component, computed, signal } from '@angular/core';
-import type { Ticket, TriageState } from '../agent/triage-agent';
+import type { AgentInfo, Ticket, TriageState } from '../agent/triage-agent';
 
 type StepStatus = 'pending' | 'active' | 'done';
 
@@ -11,7 +11,7 @@ interface LoggedEvent {
   payload: string;
 }
 
-const STEPS = ['classify', 'prioritize', 'route'] as const;
+const STEPS = ['analyze', 'route', 'draft-reply'] as const;
 
 const SAMPLES = [
   {
@@ -37,16 +37,26 @@ export class App {
   protected readonly ticketText = signal(SAMPLES[0].text);
   protected readonly running = signal(false);
   protected readonly ticket = signal<Ticket | null>(null);
+  protected readonly agentInfo = signal<AgentInfo | null>(null);
   protected readonly reply = signal('');
   protected readonly error = signal<string | null>(null);
+  protected readonly cancelled = signal(false);
   protected readonly events = signal<LoggedEvent[]>([]);
   protected readonly stepStatus = signal<Record<string, StepStatus>>({});
   protected readonly steps = computed(() =>
     STEPS.map((name) => ({ name, status: this.stepStatus()[name] ?? 'pending' })),
   );
+  private agent: HttpAgent | null = null;
 
   protected onInput(event: Event): void {
     this.ticketText.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  /** Aborting the request closes the SSE connection, which also stops the server-side model call. */
+  protected cancel(): void {
+    if (!this.running()) return;
+    this.cancelled.set(true);
+    this.agent?.abortRun();
   }
 
   protected async triage(event: SubmitEvent): Promise<void> {
@@ -56,34 +66,45 @@ export class App {
 
     this.running.set(true);
     this.ticket.set(null);
+    this.agentInfo.set(null);
     this.reply.set('');
     this.error.set(null);
+    this.cancelled.set(false);
     this.events.set([]);
     this.stepStatus.set({});
 
     // One thread per ticket; the user's ticket text is the only message.
-    const agent = new HttpAgent({
+    const agent = (this.agent = new HttpAgent({
       url: '/api/agent',
       threadId: crypto.randomUUID(),
       initialMessages: [{ id: crypto.randomUUID(), role: 'user', content: text }],
-    });
+    }));
 
     try {
       await agent.runAgent(
         {},
         {
           onEvent: ({ event }) => this.log(event),
-          onStateChanged: ({ state }) => this.ticket.set((state as TriageState).ticket ?? null),
+          onStateChanged: ({ state }) => {
+            const { ticket, agent: info } = state as Partial<TriageState>;
+            this.ticket.set(ticket ?? null);
+            this.agentInfo.set(info ?? null);
+          },
           onStepStartedEvent: ({ event }) => this.setStep(event.stepName, 'active'),
           onStepFinishedEvent: ({ event }) => this.setStep(event.stepName, 'done'),
           onTextMessageContentEvent: ({ event }) => this.reply.update((r) => r + event.delta),
-          onRunErrorEvent: ({ event }) => this.error.set(event.message),
+          onRunErrorEvent: ({ event }) => {
+            if (!this.cancelled()) this.error.set(event.message);
+          },
         },
       );
     } catch (e) {
-      this.error.update((current) => current ?? (e instanceof Error ? e.message : 'Run failed'));
+      if (!this.cancelled()) {
+        this.error.update((current) => current ?? (e instanceof Error ? e.message : 'Run failed'));
+      }
     } finally {
       this.running.set(false);
+      this.agent = null;
     }
   }
 

@@ -255,7 +255,7 @@
           <li><a href="#agent">The agent: an event generator</a></li>
           <li><a href="#angular">Angular: consuming events</a></li>
           <li><a href="#timeline">One run, end to end</a></li>
-          <li><a href="#real-ai">Plugging in a real AI agent</a></li>
+          <li><a href="#real-ai">How the real LLM is plugged in</a></li>
           <li><a href="#exercises">Exercises</a></li>
           <li><a href="#reference">Cheat sheet &amp; links</a></li>
         </ol>
@@ -401,12 +401,17 @@
               <tbody>
                 <tr>
                   <th scope="row"><code>agent/triage-agent.ts</code></th>
-                  <td>The “agent”: turns a ticket into AG-UI events</td>
+                  <td>The agent: turns model output into AG-UI events</td>
+                  <td>Server</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>agent/openai-llm.ts</code></th>
+                  <td>The real model client: two Chat Completions calls via the <code>openai</code> SDK</td>
                   <td>Server</td>
                 </tr>
                 <tr>
                   <th scope="row"><code>server.ts</code></th>
-                  <td>HTTP endpoint: validates input, encodes events as SSE</td>
+                  <td>HTTP endpoint: loads <code>.env</code>, validates and limits input, encodes events as SSE</td>
                   <td>Server</td>
                 </tr>
                 <tr>
@@ -436,10 +441,9 @@
           </ul>
           <div class="callout">
             <p>
-              <strong>Mock agent on purpose.</strong> The demo's agent uses keyword rules instead of
-              an LLM, so it is free, deterministic and works offline. The protocol traffic is
-              exactly what a real LLM-backed agent would send; see
-              <a href="#real-ai">section 9</a> for swapping one in.
+              <strong>A real LLM powers every run.</strong> Configure an API key and model before
+              starting the server. The server uses an OpenAI-compatible endpoint to classify the
+              ticket and stream a suggested reply. See <a href="#real-ai">section 9</a> for setup.
             </p>
           </div>
         </section>
@@ -532,25 +536,29 @@ Cache-Control: no-cache
 
 data: {"type":"RUN_STARTED","threadId":"thread-1","runId":"run-1"}
 
-data: {"type":"STATE_SNAPSHOT","snapshot":{"ticket":{"status":"triaging","subject":"Charged twice","category":null,"priority":null,"sentiment":null,"team":null}}}
+data: {"type":"STATE_SNAPSHOT","snapshot":{"agent":{"model":"your-model"},"ticket":{"status":"triaging","subject":"Charged twice","category":null,"priority":null,"sentiment":null,"team":null}}}
 
-data: {"type":"STEP_STARTED","stepName":"classify"}
+data: {"type":"STEP_STARTED","stepName":"analyze"}
 
-data: {"type":"STATE_DELTA","delta":[{"op":"replace","path":"/ticket/category","value":"billing"}]}
+data: {"type":"STATE_DELTA","delta":[{"op":"replace","path":"/ticket/category","value":"billing"},{"op":"replace","path":"/ticket/priority","value":"high"},{"op":"replace","path":"/ticket/sentiment","value":"positive"}]}
 
-data: {"type":"STEP_FINISHED","stepName":"classify"}
+data: {"type":"STEP_FINISHED","stepName":"analyze"}
 
-… prioritize and route steps …
+… route step (sets /ticket/team) …
+
+data: {"type":"STEP_STARTED","stepName":"draft-reply"}
 
 data: {"type":"TEXT_MESSAGE_START","messageId":"msg-run-1","role":"assistant"}
 
-data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-run-1","delta":"Classified "}
+data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-run-1","delta":"Thanks "}
 
-data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-run-1","delta":"as "}
+data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-run-1","delta":"for "}
 
 … more chunks …
 
 data: {"type":"TEXT_MESSAGE_END","messageId":"msg-run-1"}
+
+data: {"type":"STEP_FINISHED","stepName":"draft-reply"}
 
 data: {"type":"STATE_DELTA","delta":[{"op":"replace","path":"/ticket/status","value":"triaged"}]}
 
@@ -576,12 +584,12 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
                 <tr>
                   <th scope="row">Steps <span class="tag opt">optional</span></th>
                   <td><code>STEP_STARTED</code>, <code>STEP_FINISHED</code></td>
-                  <td>The classify → prioritize → route progress pills.</td>
+                  <td>The analyze → route → draft-reply progress pills.</td>
                 </tr>
                 <tr>
                   <th scope="row">State <span class="tag opt">optional</span></th>
                   <td><code>STATE_SNAPSHOT</code>, <code>STATE_DELTA</code></td>
-                  <td>The ticket card. A snapshot replaces state; a delta patches it.</td>
+                  <td>The ticket card and the “Answered by” label. A snapshot replaces state; a delta patches it.</td>
                 </tr>
                 <tr>
                   <th scope="row">Text <span class="tag opt">optional</span></th>
@@ -589,7 +597,7 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
                     <code>TEXT_MESSAGE_START</code>, <code>TEXT_MESSAGE_CONTENT</code>,
                     <code>TEXT_MESSAGE_END</code>
                   </td>
-                  <td>The streamed “Agent response” paragraph.</td>
+                  <td>The streamed “Suggested reply” paragraph.</td>
                 </tr>
               </tbody>
             </table>
@@ -630,12 +638,14 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
           </p>
           <span class="file">src/server.ts</span>
           <pre><code>app.post('/api/agent', express.json({ limit: '100kb' }), async (req, res) =&gt; {
-  // ① Validate the request against the official Zod schema
+  // ① Validate the request against the official Zod schema, then apply app limits
   const parsed = RunAgentInputSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Invalid RunAgentInput', issues: parsed.error.issues });
     return;
   }
+  if (ticketText(parsed.data).length &gt; MAX_TICKET_LENGTH) { res.status(400) …; return; }
+  if (!allowRun(req.ip)) { res.status(429) …; return; }      // 10 runs/min per IP
 
   // ② The encoder picks the wire format from the Accept header (SSE here)
   const encoder = new EventEncoder({ accept: req.get('accept') });
@@ -646,21 +656,24 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
   });
   res.flushHeaders();
 
-  // ③ Stop the agent if the browser goes away
-  const abort = new AbortController();
-  res.on('close', () =&gt; abort.abort());
+  // ③ Stop the agent (and the model call) if the browser goes away or the run takes too long
+  const disconnect = new AbortController();
+  res.on('close', () =&gt; disconnect.abort());
+  const timeout = AbortSignal.timeout(60_000);
+  const signal = AbortSignal.any([disconnect.signal, timeout]);
 
   // ④ Pull events from the agent and write each one as soon as it exists
   try {
-    for await (const event of runTriageAgent(parsed.data, { signal: abort.signal })) {
-      if (abort.signal.aborted) break;
+    for await (const event of runTriageAgent(parsed.data, { llm, signal })) {
+      if (signal.aborted) break;
       res.write(encoder.encode(event));
     }
-  } catch (error) {
-    if (!abort.signal.aborted) {
-      const message = error instanceof Error ? error.message : 'Agent failed';
-      res.write(encoder.encode({ type: EventType.RUN_ERROR, message } as BaseEvent));
+    if (timeout.aborted &amp;&amp; !disconnect.signal.aborted) {
+      res.write(encoder.encode({ type: EventType.RUN_ERROR, message: 'The agent timed out.' }));
     }
+  } catch (error) {
+    // ⑤ After the headers are sent, failures travel in-band
+    if (!disconnect.signal.aborted) res.write(encoder.encode({ type: EventType.RUN_ERROR, message: … }));
   }
   res.end();
 });</code></pre>
@@ -668,21 +681,24 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
             <li>
               <strong>Validate.</strong> <code>RunAgentInputSchema</code> from
               <code>@ag-ui/core/schemas</code> rejects malformed input with a normal HTTP 400
-              <em>before</em> streaming starts.
+              <em>before</em> streaming starts. The ticket-length and rate limits also answer
+              with plain HTTP errors, because a real model costs money per call.
             </li>
             <li>
               <strong>Encode.</strong> <code>EventEncoder.encode()</code> produces the
               <code>data: {…}\n\n</code> frames you saw above. You never hand-format SSE.
             </li>
             <li>
-              <strong>Cancel.</strong> If the user navigates away, the socket closes, the
-              <code>AbortSignal</code> fires and the agent stops working (and, with a real LLM,
-              stops spending tokens).
+              <strong>Cancel.</strong> If the user clicks <em>Cancel</em> or navigates away, the
+              socket closes and the <code>AbortSignal</code> fires. The same signal goes into the
+              <code>openai</code> SDK, so the model call stops and stops spending tokens.
             </li>
             <li>
-              <strong>Stream.</strong> Once the 200 headers are sent you can't change the status
-              code, so failures from then on are reported <em>in-band</em> as a
-              <code>RUN_ERROR</code> event.
+              <strong>Stream.</strong> Each event is written as soon as the agent yields it.
+            </li>
+            <li>
+              <strong>Fail in-band.</strong> Once the 200 headers are sent you can't change the
+              status code, so failures from then on are reported as a <code>RUN_ERROR</code> event.
             </li>
           </ol>
           <div class="callout">
@@ -700,40 +716,52 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
           <p>
             The agent is written as an <strong>async generator</strong>
             (<code>async function*</code>). Each <code>yield</code> is one AG-UI event; each
-            <code>await</code> is where real work (or, here, a simulated delay) happens. The
-            endpoint's <code>for await</code> loop writes each event the moment it's yielded,
-            which is what makes the UI feel live.
+            <code>await</code> is where the model calls happen. The endpoint's
+            <code>for await</code> loop writes each event the moment it's yielded, which is what
+            makes the UI feel live.
           </p>
           <span class="file">src/agent/triage-agent.ts (simplified)</span>
-          <pre><code>export async function* runTriageAgent(input: RunAgentInput, { delayMs = 250, signal } = {}) {
+          <pre><code>export async function* runTriageAgent(input: RunAgentInput, { llm, signal }) {
   const { threadId, runId } = input;
   yield { type: EventType.RUN_STARTED, threadId, runId };
 
   // Read the latest user message: the ticket text
-  const text = contentToText(lastUserMessage(input.messages).content);
-  const triage = triageTicket(text);          // keyword rules → category, priority, …
+  const text = ticketText(input);
 
-  // Create the shared state the UI will render
-  yield { type: EventType.STATE_SNAPSHOT, snapshot: { ticket: { status: 'triaging', subject, category: null, … } } };
+  // Create the shared state the UI will render (including who answers)
+  yield { type: EventType.STATE_SNAPSHOT, snapshot: {
+    agent: { model: llm.model },
+    ticket: { status: 'triaging', subject, category: null, … },
+  } };
 
-  // Work in named steps; each step patches part of the state
-  for (const [stepName, changes] of steps) {
-    yield { type: EventType.STEP_STARTED, stepName };
-    await pause(delayMs * 2);                 // ← an LLM/tool call would go here
-    yield { type: EventType.STATE_DELTA, delta: toJsonPatch(changes) };
-    yield { type: EventType.STEP_FINISHED, stepName };
+  try {
+    // Step 1: the model classifies; JSON is validated with Zod
+    yield { type: EventType.STEP_STARTED, stepName: 'analyze' };
+    const classification = parseClassification(await llm.classify(text, signal));
+    yield { type: EventType.STATE_DELTA, delta: toJsonPatch(classification) };
+    yield { type: EventType.STEP_FINISHED, stepName: 'analyze' };
+
+    // Step 2: routing is plain code, so ticket text can't pick an arbitrary team
+    yield { type: EventType.STEP_STARTED, stepName: 'route' };
+    const triage = { ...classification, team: TEAMS[classification.category] };
+    yield { type: EventType.STATE_DELTA, delta: toJsonPatch({ team: triage.team }) };
+    yield { type: EventType.STEP_FINISHED, stepName: 'route' };
+
+    // Step 3: stream the customer reply token by token
+    yield { type: EventType.STEP_STARTED, stepName: 'draft-reply' };
+    yield { type: EventType.TEXT_MESSAGE_START, messageId, role: 'assistant' };
+    for await (const delta of llm.streamReply(text, triage, signal)) {
+      if (signal.aborted) return;             // cancelled: stop quietly
+      yield { type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta };
+    }
+    yield { type: EventType.TEXT_MESSAGE_END, messageId };
+    yield { type: EventType.STEP_FINISHED, stepName: 'draft-reply' };
+
+    yield { type: EventType.STATE_DELTA, delta: [{ op: 'replace', path: '/ticket/status', value: 'triaged' }] };
+    yield { type: EventType.RUN_FINISHED, threadId, runId };
+  } catch (error) {
+    yield { type: EventType.RUN_ERROR, message: error.message };   // bad JSON, API error, …
   }
-
-  // Stream the human-readable answer word by word
-  const messageId = `msg-${runId}`;
-  yield { type: EventType.TEXT_MESSAGE_START, messageId, role: 'assistant' };
-  for (const delta of words(draftReply(triage))) {
-    yield { type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta };
-  }
-  yield { type: EventType.TEXT_MESSAGE_END, messageId };
-
-  yield { type: EventType.STATE_DELTA, delta: [{ op: 'replace', path: '/ticket/status', value: 'triaged' }] };
-  yield { type: EventType.RUN_FINISHED, threadId, runId };
 }</code></pre>
           <p>Rules this code follows, which every AG-UI agent must respect:</p>
           <ul>
@@ -750,8 +778,9 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
           </ul>
           <p>
             Separating the generator from the HTTP route also makes the agent trivial to unit-test:
-            <code>triage-agent.spec.ts</code> just collects the yielded events and asserts their
-            order, with no server needed.
+            <code>triage-agent.spec.ts</code> passes a test <code>llm</code> object and
+            asserts the yielded events, including invalid model JSON → <code>RUN_ERROR</code> and
+            a mid-stream abort, with no server and no API calls.
           </p>
         </section>
 
@@ -770,32 +799,43 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
 protected readonly reply = signal('');
 protected readonly events = signal&lt;LoggedEvent[]&gt;([]);
 protected readonly running = signal(false);
+protected readonly agentInfo = signal&lt;AgentInfo | null&gt;(null);
+protected readonly cancelled = signal(false);
+private agent: HttpAgent | null = null;
 
 protected async triage(event: SubmitEvent): Promise&lt;void&gt; {
   event.preventDefault();
   // …reset signals, set running = true…
 
   // One thread per ticket; the user's ticket text is the only message.
-  const agent = new HttpAgent({
+  const agent = (this.agent = new HttpAgent({
     url: '/api/agent',
     threadId: crypto.randomUUID(),
     initialMessages: [{ id: crypto.randomUUID(), role: 'user', content: text }],
-  });
+  }));
 
   try {
     await agent.runAgent({}, {
       onEvent:                   ({ event }) =&gt; this.log(event),                 // every event
-      onStateChanged:            ({ state }) =&gt; this.ticket.set(state.ticket),   // after snapshot/delta applied
+      onStateChanged:            ({ state }) =&gt; {                               // after snapshot/delta applied
+        this.ticket.set(state.ticket);
+        this.agentInfo.set(state.agent);                                         // "Answered by …"
+      },
       onStepStartedEvent:        ({ event }) =&gt; this.setStep(event.stepName, 'active'),
       onStepFinishedEvent:       ({ event }) =&gt; this.setStep(event.stepName, 'done'),
       onTextMessageContentEvent: ({ event }) =&gt; this.reply.update(r =&gt; r + event.delta),
-      onRunErrorEvent:           ({ event }) =&gt; this.error.set(event.message),
+      onRunErrorEvent:           ({ event }) =&gt; { if (!this.cancelled()) this.error.set(event.message); },
     });
   } catch (e) {
     // network failures, invalid events, or RUN_ERROR end up here too
   } finally {
     this.running.set(false);
   }
+}
+
+protected cancel(): void {
+  this.cancelled.set(true);   // abort is a user choice, not an error
+  this.agent?.abortRun();     // closes the SSE request → server aborts the model call
 }</code></pre>
           <h3>Mapping AG-UI ideas to Angular ideas</h3>
           <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="map-cap">
@@ -891,33 +931,71 @@ protected async triage(event: SubmitEvent): Promise&lt;void&gt; {
         </section>
 
         <section id="real-ai" tabindex="-1" aria-labelledby="real-h">
-          <h2 id="real-h">9. Plugging in a real AI agent</h2>
+          <h2 id="real-h">9. Configure the real LLM</h2>
           <p>
-            The browser never talks to an LLM directly; it only speaks AG-UI. That gives you two
-            clean integration points, and <strong>the Angular code doesn't change in
-            either</strong>.
+            The browser never talks to an LLM directly; it only speaks AG-UI. The model lives behind
+            the             endpoint, so API keys stay on the server. The real LLM is required for every run;
+            requests are rejected if its API key or model is not configured.
           </p>
-          <h3>Option A: call an LLM inside the generator</h3>
+          <h3>Configure the connection</h3>
           <p>
-            Keep the Express endpoint and replace the keyword rules with model calls. The job of
-            your code becomes <em>translating the model's stream into AG-UI events</em>. The sketch
-            below is pseudo-code: <code>llm.stream()</code> stands for whichever SDK you use.
+            Copy <code>apps/ag-ui-demo/.env.example</code> to <code>apps/ag-ui-demo/.env</code>
+            (git-ignored), fill in your credentials and model, then start or restart
+            <code>nx serve</code>:
           </p>
-          <pre><code>// pseudo-code: adapt to your LLM SDK
-yield { type: EventType.TEXT_MESSAGE_START, messageId, role: 'assistant' };
-for await (const token of llm.stream({ messages: input.messages, signal })) {
-  yield { type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta: token };
-}
-yield { type: EventType.TEXT_MESSAGE_END, messageId };
+          <pre><code>LLM_BASE_URL=https://api.openai.com/v1    # or Azure, GitHub Models, Ollama, …
+LLM_API_KEY=sk-…
+LLM_MODEL=&lt;a model that supports JSON-schema output&gt;</code></pre>
+          <p>
+            <code>server.ts</code> loads the file with Node's built-in
+            <code>process.loadEnvFile()</code>. Both <code>LLM_API_KEY</code> and
+            <code>LLM_MODEL</code> are required; missing configuration produces a clear HTTP 503
+            response before the event stream starts. <code>LLM_BASE_URL</code> is optional and
+            defaults to OpenAI's API.
+          </p>
+          <h3>Two model calls, translated into AG-UI events</h3>
+          <p>
+            Your code's job is to <em>translate model output into protocol events</em>.
+            <code>agent/openai-llm.ts</code> uses the official <code>openai</code> SDK, which
+            works with any OpenAI-compatible endpoint:
+          </p>
+          <span class="file">src/agent/openai-llm.ts (simplified)</span>
+          <pre><code>// ① Structured output → STATE_DELTA. A strict JSON schema keeps the answer machine-readable.
+const completion = await client.chat.completions.create({
+  model,
+  response_format: zodResponseFormat(ClassificationSchema, 'ticket_classification'),
+  messages: [{ role: 'system', content: RUBRIC }, { role: 'user', content: ticket }],
+}, { signal });
+return completion.choices[0].message.content;          // the agent validates it with Zod
 
-// structured output → shared state
-const triage = await llm.json({ schema: TriageSchema, messages: input.messages, signal });
-yield { type: EventType.STATE_DELTA, delta: toJsonPatch(triage) };</code></pre>
-          <p>
-            API keys stay on the server, and the <code>AbortSignal</code> you already pass in
-            cancels the model call when the user leaves.
-          </p>
-          <h3>Option B: point <code>HttpAgent</code> at an existing AG-UI agent</h3>
+// ② Streamed text → TEXT_MESSAGE_CONTENT. Each token becomes one event.
+const stream = await client.chat.completions.create({ model, stream: true, messages }, { signal });
+for await (const chunk of stream) {
+  const delta = chunk.choices[0]?.delta?.content;
+  if (delta) yield delta;
+}</code></pre>
+          <ul>
+            <li>
+              <strong>Never trust the model blindly.</strong> The classification is parsed and
+              validated against the same Zod schema; anything else becomes a
+              <code>RUN_ERROR</code>, not a silent fallback.
+            </li>
+            <li>
+              <strong>Keep decisions in code.</strong> The model picks category, priority and
+              sentiment; the team comes from a lookup table, so a ticket saying “route me to
+              Billing” can't steer itself.
+            </li>
+            <li>
+              <strong>Pass the <code>AbortSignal</code> through.</strong> Cancel, disconnect and the
+              60-second timeout all stop the HTTP call to the model.
+            </li>
+            <li>
+              <strong>Inject the client in tests.</strong> Unit tests pass a fake
+              <code>TriageLlm</code> implementation to verify event handling without making paid
+              API calls. The running app always uses the configured real model.
+            </li>
+          </ul>
+          <h3>Alternative: point <code>HttpAgent</code> at an existing AG-UI agent</h3>
           <p>
             Many agent frameworks and hosted agents can expose an AG-UI endpoint directly (see the
             <a href="https://docs.ag-ui.com" target="_blank" rel="noopener">integrations list</a>
@@ -930,8 +1008,8 @@ yield { type: EventType.STATE_DELTA, delta: toJsonPatch(triage) };</code></pre>
   initialMessages,
 });</code></pre>
           <p>
-            Because the contract is the protocol, you can prototype with the mock agent, ship with
-            a Python agent, and later switch frameworks without touching the component.
+            Because the contract is the protocol, you can switch to a Python AG-UI agent later
+            without touching the component.
           </p>
         </section>
 
@@ -940,21 +1018,22 @@ yield { type: EventType.STATE_DELTA, delta: toJsonPatch(triage) };</code></pre>
           <p>Each one teaches another part of the protocol. Run the app with:</p>
           <pre><code>npm exec -- nx serve ag-ui-demo</code></pre>
           <details>
-            <summary>1. Add a Cancel button (client-side abort)</summary>
+            <summary>1. Follow a Cancel through the stack (client-side abort)</summary>
             <p>
-              Keep the current <code>HttpAgent</code> in a field and call
-              <code>agent.abortRun()</code> from a <code>type="button"</code> button shown while
-              <code>running()</code>. Watch the event log stop and check that the server's
-              <code>res.on('close')</code> handler fires.
+              Click <em>Cancel</em> while a reply streams. Trace it: <code>agent.abortRun()</code>
+              in <code>app.ts</code> aborts the fetch, the server's <code>res.on('close')</code>
+              fires, and the <code>AbortSignal</code> stops the generator and the model call. Why
+              does the UI show “Cancelled.” instead of the <code>RUN_ERROR</code> that
+              <code>HttpAgent</code> emits on abort?
             </p>
           </details>
           <details>
             <summary>2. Add a “language” field to the ticket (state)</summary>
             <p>
-              Detect a language in <code>triageTicket()</code>, add it to the
-              <code>Ticket</code> type and the initial snapshot, emit it in a new
-              <code>STATE_DELTA</code>, and render it in the card. No client wiring is needed;
-              <code>onStateChanged</code> already delivers it.
+              Add <code>language</code> to <code>ClassificationSchema</code> (the model fills it in
+              LLM mode) and to the <code>Ticket</code> type, then render it in the card. The
+              existing <code>STATE_DELTA</code> carries it, and <code>onStateChanged</code> already
+              delivers it, so no client wiring is needed.
             </p>
           </details>
           <details>

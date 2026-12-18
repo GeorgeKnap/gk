@@ -113,6 +113,22 @@ button.link {
   text-decoration: underline;
 }
 
+button.secondary {
+  background: none;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.hint {
+  margin-block: 0.25rem 0;
+  font-size: 0.8125rem;
+}
+
 .samples {
   color: var(--muted);
 }
@@ -210,6 +226,16 @@ button.link {
 
 .error {
   color: var(--bad);
+}
+
+.cancelled,
+.answered-by {
+  color: var(--muted);
+}
+
+.answered-by {
+  margin-block: 0 0.5rem;
+  font-size: 0.875rem;
 }
 
 .log ol {

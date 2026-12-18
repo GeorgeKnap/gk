@@ -18,6 +18,7 @@
           name="ticket"
           rows="5"
           required
+          maxlength="4000"
           [value]="ticketText()"
           (input)="onInput($event)"
         ></textarea>
@@ -30,10 +31,16 @@
               </button>
             }
           </span>
-          <button type="submit" [disabled]="running()">
-            {{ running() ? 'Triaging…' : 'Triage ticket' }}
-          </button>
+          <span class="actions">
+            @if (running()) {
+              <button type="button" class="secondary" (click)="cancel()">Cancel</button>
+            }
+            <button type="submit" [disabled]="running()">
+              {{ running() ? 'Triaging…' : 'Triage ticket' }}
+            </button>
+          </span>
         </div>
+        <p class="muted hint">Up to 4000 characters.</p>
       </form>
     </section>
 
@@ -71,14 +78,19 @@
     </section>
 
     <section class="panel" aria-labelledby="reply-title">
-      <h2 id="reply-title">3. Agent response <small>(streamed text)</small></h2>
+      <h2 id="reply-title">3. Suggested reply <small>(streamed text)</small></h2>
+      @if (agentInfo(); as info) {
+        <p class="answered-by">Answered by <strong>{{ info.model }}</strong></p>
+      }
       @if (reply()) {
         <p class="reply">{{ reply() }}</p>
       } @else {
-        <p class="muted">The diagnosis and a suggested reply will stream here.</p>
+        <p class="muted">A suggested customer reply will stream here.</p>
       }
       <p role="status" class="status">
-        @if (error(); as message) {
+        @if (cancelled()) {
+          <span class="cancelled">Cancelled.</span>
+        } @else if (error(); as message) {
           <span class="error">Run failed: {{ message }}</span>
         } @else if (!running() && ticket()?.status === 'triaged') {
           Triage complete.
