@@ -56,6 +56,9 @@
         "development": {
           "buildTarget": "updatable-rx-resource-test:build:development"
         }
+      },
+      "readyWhen": {
+        "signal": true
       }
     },
     "test": {
@@ -67,15 +70,15 @@
     "serve-static": {
       "continuous": true,
       "executor": "@nx/web:file-server",
+      "readyWhen": {
+        "signal": true
+      },
+      "dependsOn": ["build"],
       "options": {
         "buildTarget": "updatable-rx-resource-test:build",
         "staticFilePath": "dist/apps/updatable-rx-resource-test/browser",
         "spa": true
-      },
-      "readyWhen": {
-        "signal": true
-      },
-      "dependsOn": ["build"]
+      }
     }
   }
 }
