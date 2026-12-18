@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=https://cloud.nx.app/nx-cloud/static/schemas/workflow.schema.json
+# Built from what your GitHub Actions CI runs (.github/workflows/ci.yml).
+# Review the steps before merging.
+triggers:
+  pull-requests:
+    event: PR
+    branches: [main]
+  pushes:
+    event: PUSH
+    branches: [main]
+
+workflows:
+  main:
+    # Add more setup here (like Rust or Java) so workers get it too.
+    # Copied from the linux-large-js launch template.
+    # https://nx.dev/docs/kb/launch-templates
+    resource-class: docker_linux_amd64/large
+    image: ubuntu24.04-node24.22-v3
+    init-steps:
+      - name: Checkout
+        uses: nx-cloud/checkout@v6.1
+      - name: Restore Node Modules Cache
+        uses: nx-cloud/cache@v6.1
+        inputs:
+          key: package-lock.json|yarn.lock|pnpm-lock.yaml|patches/**|.yarn/patches/**
+          paths: node_modules
+          base-branch: main
+      - name: Restore Browser Binary Cache
+        uses: nx-cloud/cache@v6.1
+        inputs:
+          key: package-lock.json|yarn.lock|pnpm-lock.yaml|"browsers"
+          paths: |
+            '../.cache/Cypress'
+          base-branch: main
+      - name: Install Node
+        uses: nx-cloud/install-node@v6.1
+      - name: Install Node Modules
+        uses: nx-cloud/install-node-modules@v6.1
+      - name: Install Browsers (if needed)
+        uses: nx-cloud/install-browsers@v6.1
+    # Your GitHub Actions CI distributed tasks to these machines: these workers do the same.
+    # https://nx.dev/docs/reference/nx-cloud/ci-config#jobsjobworkers
+    workers:
+      workers: '3 linux-medium-js'
+      # Workers stop once the steps running lint, test, build have no tasks left for them, like your CI's --stop-agents-after.
+      stop-after: [lint, test, build]
+    env:
+      NODE_VERSION: '24'
+    steps:
+      # From .github/workflows/ci.yml (job main)
+      - name: Check formatting
+        script: |
+          npx nx format:check
+      # From .github/workflows/ci.yml (job main)
+      - name: Run lint, test, build for updatable-rx-resource
+        script: |
+          npx nx run-many -t lint test build -p updatable-rx-resource
