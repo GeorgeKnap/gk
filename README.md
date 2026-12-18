@@ -16,7 +16,9 @@ details, equality behavior, and differences from native resource state.
   Angular also supports Node `^22.22.3` and `>=26.0.0`.
 - npm, Git, and a clean working tree when creating a release.
 
-The development toolchain uses Angular 22.2.3, TypeScript 6.0, and Nx 23.2.0.
+The development toolchain uses Angular 22.2, TypeScript 6.0, and Nx 23.2.0.
+Keep the Angular framework and compiler packages on the same patch version
+because they declare exact peer dependencies on one another.
 Angular is a peer dependency of the published library; local framework and
 compiler packages are development dependencies of the private repository root.
 
