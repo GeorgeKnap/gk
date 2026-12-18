@@ -442,7 +442,7 @@
           <div class="callout">
             <p>
               <strong>A real LLM powers every run.</strong> Configure an API key and model before
-              starting the server. The server uses an OpenAI-compatible endpoint to classify the
+              submitting a ticket. The server uses an OpenAI-compatible endpoint to classify the
               ticket and stream a suggested reply. See <a href="#real-ai">section 9</a> for setup.
             </p>
           </div>
@@ -645,7 +645,15 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
     return;
   }
   if (ticketText(parsed.data).length &gt; MAX_TICKET_LENGTH) { res.status(400) …; return; }
-  if (!allowRun(req.ip)) { res.status(429) …; return; }      // 10 runs/min per IP
+  let model;
+  try {
+    model = getLlm();                                        // real LLM is required
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'LLM configuration is invalid.';
+    res.status(503).json({ error: message });                // before streaming starts
+    return;
+  }
+  if (!allowRun(req.ip ?? 'unknown')) { res.status(429) …; return; }  // 10 runs/min per IP
 
   // ② The encoder picks the wire format from the Accept header (SSE here)
   const encoder = new EventEncoder({ accept: req.get('accept') });
@@ -664,7 +672,7 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
 
   // ④ Pull events from the agent and write each one as soon as it exists
   try {
-    for await (const event of runTriageAgent(parsed.data, { llm, signal })) {
+    for await (const event of runTriageAgent(parsed.data, { llm: model, signal })) {
       if (signal.aborted) break;
       res.write(encoder.encode(event));
     }
@@ -681,8 +689,9 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
             <li>
               <strong>Validate.</strong> <code>RunAgentInputSchema</code> from
               <code>@ag-ui/core/schemas</code> rejects malformed input with a normal HTTP 400
-              <em>before</em> streaming starts. The ticket-length and rate limits also answer
-              with plain HTTP errors, because a real model costs money per call.
+              <em>before</em> streaming starts. Oversized tickets also get HTTP 400, missing LLM
+              configuration gets HTTP 503, and rate-limited requests get HTTP 429—all before
+              streaming begins.
             </li>
             <li>
               <strong>Encode.</strong> <code>EventEncoder.encode()</code> produces the
@@ -727,6 +736,10 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
 
   // Read the latest user message: the ticket text
   const text = ticketText(input);
+  if (!text || text.length &gt; MAX_TICKET_LENGTH) {
+    yield { type: EventType.RUN_ERROR, message: 'Ticket is empty or too long.' };
+    return;
+  }
 
   // Create the shared state the UI will render (including who answers)
   yield { type: EventType.STATE_SNAPSHOT, snapshot: {
@@ -738,17 +751,20 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
     // Step 1: the model classifies; JSON is validated with Zod
     yield { type: EventType.STEP_STARTED, stepName: 'analyze' };
     const classification = parseClassification(await llm.classify(text, signal));
+    if (signal.aborted) return;
     yield { type: EventType.STATE_DELTA, delta: toJsonPatch(classification) };
     yield { type: EventType.STEP_FINISHED, stepName: 'analyze' };
 
     // Step 2: routing is plain code, so ticket text can't pick an arbitrary team
     yield { type: EventType.STEP_STARTED, stepName: 'route' };
     const triage = { ...classification, team: TEAMS[classification.category] };
+    if (signal.aborted) return;
     yield { type: EventType.STATE_DELTA, delta: toJsonPatch({ team: triage.team }) };
     yield { type: EventType.STEP_FINISHED, stepName: 'route' };
 
     // Step 3: stream the customer reply token by token
     yield { type: EventType.STEP_STARTED, stepName: 'draft-reply' };
+    const messageId = `msg-${runId}`;
     yield { type: EventType.TEXT_MESSAGE_START, messageId, role: 'assistant' };
     for await (const delta of llm.streamReply(text, triage, signal)) {
       if (signal.aborted) return;             // cancelled: stop quietly
@@ -760,7 +776,9 @@ data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
     yield { type: EventType.STATE_DELTA, delta: [{ op: 'replace', path: '/ticket/status', value: 'triaged' }] };
     yield { type: EventType.RUN_FINISHED, threadId, runId };
   } catch (error) {
-    yield { type: EventType.RUN_ERROR, message: error.message };   // bad JSON, API error, …
+    if (signal.aborted) return;
+    const message = error instanceof Error ? error.message : 'The agent failed.';
+    yield { type: EventType.RUN_ERROR, message };                 // bad JSON, API error, …
   }
 }</code></pre>
           <p>Rules this code follows, which every AG-UI agent must respect:</p>
@@ -918,7 +936,7 @@ protected cancel(): void {
           <ol class="flow">
             <li><span class="n">1</span><div><strong>Component</strong> resets its signals, creates an <code>HttpAgent</code> with the ticket as a user message, and calls <code>runAgent()</code>.</div></li>
             <li><span class="n">2</span><div><strong>HttpAgent</strong> builds a <code>RunAgentInput</code> (adding a fresh <code>runId</code>) and POSTs it with <code>Accept: text/event-stream</code>.</div></li>
-            <li><span class="n">3</span><div><strong>Express</strong> validates the body, sends <code>200</code> headers immediately, and starts pulling from <code>runTriageAgent()</code>.</div></li>
+            <li><span class="n">3</span><div><strong>Express</strong> validates the body, checks the ticket length and LLM configuration, then applies the rate limit. Only then does it send <code>200</code> headers and start pulling from <code>runTriageAgent()</code>; missing LLM credentials receive <code>503</code> before streaming.</div></li>
             <li><span class="n">4</span><div><code>RUN_STARTED</code> and <code>STATE_SNAPSHOT</code> arrive → the ticket card appears with status <em>triaging</em>.</div></li>
             <li><span class="n">5</span><div>For each step: <code>STEP_STARTED</code> → pill pulses; <code>STATE_DELTA</code> → a card field fills in; <code>STEP_FINISHED</code> → pill gets a ✓.</div></li>
             <li><span class="n">6</span><div><code>TEXT_MESSAGE_*</code> events stream → the reply grows word by word. <code>HttpAgent</code> also records it as an assistant message in <code>agent.messages</code>.</div></li>
@@ -934,14 +952,14 @@ protected cancel(): void {
           <h2 id="real-h">9. Configure the real LLM</h2>
           <p>
             The browser never talks to an LLM directly; it only speaks AG-UI. The model lives behind
-            the             endpoint, so API keys stay on the server. The real LLM is required for every run;
+            the endpoint, so API keys stay on the server. The real LLM is required for every run;
             requests are rejected if its API key or model is not configured.
           </p>
           <h3>Configure the connection</h3>
           <p>
             Copy <code>apps/ag-ui-demo/.env.example</code> to <code>apps/ag-ui-demo/.env</code>
             (git-ignored), fill in your credentials and model, then start or restart
-            <code>nx serve</code>:
+            <code>nx serve</code> so Node loads the environment file:
           </p>
           <pre><code>LLM_BASE_URL=https://api.openai.com/v1    # or Azure, GitHub Models, Ollama, …
 LLM_API_KEY=sk-…
