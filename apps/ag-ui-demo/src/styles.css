@@ -1,1 +1,259 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f7f9, #111418);
+  --panel: light-dark(#fff, #1b1f25);
+  --border: light-dark(#dde1e6, #2d333b);
+  --text: light-dark(#1d232b, #e6e9ee);
+  --muted: light-dark(#5f6b7a, #9aa5b4);
+  --accent: light-dark(#4f46e5, #8b85ff);
+  --ok: light-dark(#15803d, #4ade80);
+  --warn: light-dark(#b45309, #fbbf24);
+  --bad: light-dark(#b91c1c, #f87171);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.page-header,
+.layout {
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+.page-header p,
+.muted {
+  color: var(--muted);
+}
+
+.layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  align-items: start;
+  padding-block-end: 2rem;
+}
+
+.column {
+  display: grid;
+  gap: 1rem;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+h2 {
+  margin-block: 0 0.75rem;
+  font-size: 1.05rem;
+}
+
+h2 small {
+  color: var(--muted);
+  font-weight: normal;
+}
+
+label {
+  display: block;
+  margin-block-end: 0.25rem;
+  font-weight: 600;
+}
+
+textarea {
+  width: 100%;
+  padding: 0.5rem;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  resize: vertical;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+  margin-block-start: 0.5rem;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: #fff;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+button.link {
+  padding: 0 0.25rem;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.samples {
+  color: var(--muted);
+}
+
+.steps {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0 0 1rem;
+  list-style: none;
+}
+
+.steps li {
+  flex: 1;
+  padding: 0.25rem 0.5rem;
+  text-align: center;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.steps li.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  animation: pulse 1s ease-in-out infinite alternate;
+}
+
+.steps li.done {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.steps li.done::before {
+  content: '✓ ';
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .steps li.active {
+    animation: none;
+  }
+}
+
+.ticket {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0;
+}
+
+.ticket dt {
+  color: var(--muted);
+}
+
+.ticket dd {
+  margin: 0;
+}
+
+.badge {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 0.85em;
+}
+
+.badge[data-value='urgent'] {
+  color: var(--bad);
+}
+
+.badge[data-value='high'],
+.badge[data-value='triaging'] {
+  color: var(--warn);
+}
+
+.badge[data-value='triaged'],
+.badge[data-value='low'] {
+  color: var(--ok);
+}
+
+.reply {
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+.status {
+  min-height: 1.5em;
+  margin-block: 0.5rem 0;
+  color: var(--ok);
+}
+
+.error {
+  color: var(--bad);
+}
+
+.log ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.log li + li {
+  border-top: 1px solid var(--border);
+}
+
+.log summary {
+  padding: 0.25rem 0;
+  cursor: pointer;
+}
+
+.log .seq {
+  display: inline-block;
+  min-width: 2ch;
+  color: var(--muted);
+  text-align: end;
+  margin-inline-end: 0.5rem;
+}
+
+.log code[data-type^='RUN_'] {
+  color: var(--accent);
+}
+
+.log code[data-type^='STATE_'] {
+  color: var(--warn);
+}
+
+.log code[data-type^='STEP_'] {
+  color: var(--ok);
+}
+
+.log pre {
+  margin: 0 0 0.5rem;
+  padding: 0.5rem;
+  overflow: auto;
+  font-size: 0.8rem;
+  background: var(--bg);
+  border-radius: 0.5rem;
+}

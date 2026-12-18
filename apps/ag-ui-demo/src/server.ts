@@ -4,9 +4,13 @@ import {
   isMainModule,
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
+import { type BaseEvent, EventType } from '@ag-ui/core';
+import { RunAgentInputSchema } from '@ag-ui/core/schemas';
+import { EventEncoder } from '@ag-ui/encoder';
 import express from 'express';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runTriageAgent } from './agent/triage-agent';
 
 const serverDistFolder = dirname(fileURLToPath(import.meta.url));
 const browserDistFolder = resolve(serverDistFolder, '../browser');
@@ -15,16 +19,39 @@ const app = express();
 const angularApp = new AngularNodeAppEngine();
 
 /**
- * Example Express Rest API endpoints can be defined here.
- * Uncomment and define endpoints as necessary.
- *
- * Example:
- * ```ts
- * app.get('/api/**', (req, res) => {
- *   // Handle API request
- * });
- * ```
+ * AG-UI endpoint: accepts a RunAgentInput and streams AG-UI events back as SSE.
  */
+app.post('/api/agent', express.json({ limit: '100kb' }), async (req, res) => {
+  const parsed = RunAgentInputSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid RunAgentInput', issues: parsed.error.issues });
+    return;
+  }
+
+  const encoder = new EventEncoder({ accept: req.get('accept') });
+  res.status(200).set({
+    'Content-Type': encoder.getContentType(),
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+  });
+  res.flushHeaders();
+
+  const abort = new AbortController();
+  res.on('close', () => abort.abort());
+
+  try {
+    for await (const event of runTriageAgent(parsed.data, { signal: abort.signal })) {
+      if (abort.signal.aborted) break;
+      res.write(encoder.encode(event));
+    }
+  } catch (error) {
+    if (!abort.signal.aborted) {
+      const message = error instanceof Error ? error.message : 'Agent failed';
+      res.write(encoder.encode({ type: EventType.RUN_ERROR, message } as BaseEvent));
+    }
+  }
+  res.end();
+});
 
 /**
  * Serve static files from /browser

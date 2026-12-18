@@ -1,0 +1,1022 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AG-UI for Angular developers · Support triage demo</title>
+    <meta
+      name="description"
+      content="A hands-on guide to the AG-UI protocol, explained through the ag-ui-demo Angular app."
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#f6f7f9, #111418);
+        --panel: light-dark(#fff, #1b1f25);
+        --border: light-dark(#dde1e6, #2d333b);
+        --text: light-dark(#1d232b, #e6e9ee);
+        --muted: light-dark(#5f6b7a, #9aa5b4);
+        --accent: light-dark(#4f46e5, #8b85ff);
+        --code-bg: light-dark(#f1f3f6, #0d1014);
+        --ok: light-dark(#15803d, #4ade80);
+        --warn: light-dark(#b45309, #fbbf24);
+        --note: light-dark(#eef2ff, #1e1b3a);
+        font-family: system-ui, sans-serif;
+        line-height: 1.6;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .page {
+        display: grid;
+        grid-template-columns: minmax(0, 16rem) minmax(0, 48rem);
+        gap: 2rem;
+        justify-content: center;
+        padding: 2rem 1rem 4rem;
+      }
+      @media (width < 60rem) {
+        .page {
+          grid-template-columns: minmax(0, 48rem);
+        }
+        .toc {
+          position: static !important;
+        }
+      }
+      .toc {
+        position: sticky;
+        top: 1rem;
+        align-self: start;
+        font-size: 0.9rem;
+      }
+      .toc ol {
+        padding-inline-start: 1.25rem;
+        margin: 0.5rem 0 0;
+      }
+      .toc a {
+        color: var(--muted);
+        text-decoration: none;
+      }
+      .toc a:hover,
+      .toc a:focus-visible {
+        color: var(--accent);
+        text-decoration: underline;
+      }
+      header.hero {
+        margin-block-end: 2rem;
+      }
+      header.hero p {
+        color: var(--muted);
+        font-size: 1.1rem;
+      }
+      h1 {
+        line-height: 1.2;
+        margin-block: 0 0.5rem;
+      }
+      h2 {
+        margin-block: 3rem 0.75rem;
+        padding-block-start: 1rem;
+        border-top: 1px solid var(--border);
+        scroll-margin-top: 1rem;
+      }
+      h3 {
+        margin-block: 1.75rem 0.5rem;
+      }
+      a {
+        color: var(--accent);
+      }
+      code {
+        font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+        font-size: 0.9em;
+        background: var(--code-bg);
+        padding: 0.1em 0.3em;
+        border-radius: 0.25rem;
+      }
+      pre {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        padding: 1rem;
+        overflow: auto;
+        font-size: 0.85rem;
+        line-height: 1.5;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+        font-size: inherit;
+      }
+      figure {
+        margin: 1.5rem 0;
+      }
+      figcaption {
+        color: var(--muted);
+        font-size: 0.85rem;
+        margin-block-start: 0.25rem;
+      }
+      .file {
+        display: block;
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-block-end: -0.75rem;
+      }
+      .callout {
+        background: var(--note);
+        border-inline-start: 4px solid var(--accent);
+        border-radius: 0.5rem;
+        padding: 0.75rem 1rem;
+        margin: 1.25rem 0;
+      }
+      .callout > :first-child {
+        margin-top: 0;
+      }
+      .callout > :last-child {
+        margin-bottom: 0;
+      }
+      .table-wrapper {
+        overflow: auto;
+        margin: 1rem 0;
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        background: var(--panel);
+        font-size: 0.9rem;
+      }
+      caption {
+        text-align: start;
+        padding: 0.5rem 0.75rem;
+        font-weight: 600;
+      }
+      th,
+      td {
+        text-align: start;
+        vertical-align: top;
+        padding: 0.5rem 0.75rem;
+        border-top: 1px solid var(--border);
+      }
+      thead th {
+        background: var(--code-bg);
+      }
+      .flow {
+        list-style: none;
+        padding: 0;
+        display: grid;
+        gap: 0.5rem;
+      }
+      .flow li {
+        display: grid;
+        grid-template-columns: 2rem 1fr;
+        gap: 0.75rem;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        padding: 0.75rem;
+      }
+      .flow .n {
+        display: grid;
+        place-items: center;
+        width: 2rem;
+        height: 2rem;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        font-weight: 700;
+      }
+      .diagram svg {
+        width: 100%;
+        height: auto;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+      }
+      .diagram text {
+        fill: var(--text);
+        font: 13px system-ui, sans-serif;
+      }
+      .diagram .muted {
+        fill: var(--muted);
+        font-size: 11px;
+      }
+      .diagram .box {
+        fill: var(--code-bg);
+        stroke: var(--border);
+      }
+      .diagram .arrow {
+        stroke: var(--accent);
+        stroke-width: 2;
+        fill: none;
+      }
+      .diagram .arrow.back {
+        stroke: var(--ok);
+      }
+      details {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 0.5rem;
+        padding: 0.5rem 1rem;
+        margin: 0.75rem 0;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .tag {
+        font-size: 0.75rem;
+        padding: 0.05rem 0.4rem;
+        border-radius: 999px;
+        border: 1px solid currentColor;
+        white-space: nowrap;
+      }
+      .tag.req {
+        color: var(--warn);
+      }
+      .tag.opt {
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <nav class="toc" aria-labelledby="toc-title">
+        <strong id="toc-title">On this page</strong>
+        <ol>
+          <li><a href="#what">What is AG-UI?</a></li>
+          <li><a href="#architecture">How the demo is wired</a></li>
+          <li><a href="#request">The request: RunAgentInput</a></li>
+          <li><a href="#response">The response: an event stream</a></li>
+          <li><a href="#server">Server: the AG-UI endpoint</a></li>
+          <li><a href="#agent">The agent: an event generator</a></li>
+          <li><a href="#angular">Angular: consuming events</a></li>
+          <li><a href="#timeline">One run, end to end</a></li>
+          <li><a href="#real-ai">Plugging in a real AI agent</a></li>
+          <li><a href="#exercises">Exercises</a></li>
+          <li><a href="#reference">Cheat sheet &amp; links</a></li>
+        </ol>
+        <p><a href="/">← Back to the demo</a></p>
+      </nav>
+
+      <main>
+        <header class="hero">
+          <h1>AG-UI for Angular developers</h1>
+          <p>
+            How the <strong>Support ticket triage</strong> demo uses the Agent–User Interaction
+            protocol to stream an agent's work into an Angular UI: the request it sends, the events
+            it receives, and the code behind each.
+          </p>
+        </header>
+
+        <section id="what" tabindex="-1" aria-labelledby="what-h">
+          <h2 id="what-h">1. What is AG-UI?</h2>
+          <p>
+            <a href="https://docs.ag-ui.com" target="_blank" rel="noopener">AG-UI</a> is an open
+            protocol that standardises how a <strong>front-end application talks to an AI
+            agent</strong>. It is the UI-facing member of a small family of agent protocols:
+          </p>
+          <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="protocols-cap">
+            <table>
+              <caption id="protocols-cap">Where AG-UI fits</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Protocol</th>
+                  <th scope="col">Connects</th>
+                  <th scope="col">Typical question it answers</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">MCP</th>
+                  <td>Agent ↔ tools &amp; data</td>
+                  <td>“How does the agent call a database or API?”</td>
+                </tr>
+                <tr>
+                  <th scope="row">A2A</th>
+                  <td>Agent ↔ agent</td>
+                  <td>“How do two agents delegate work to each other?”</td>
+                </tr>
+                <tr>
+                  <th scope="row"><strong>AG-UI</strong></th>
+                  <td><strong>Agent ↔ user interface</strong></td>
+                  <td>“How does my app show what the agent is doing, live?”</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The whole protocol rests on one simple contract:</p>
+          <div class="callout">
+            <p>
+              <strong>The client sends one <code>RunAgentInput</code></strong> (messages, state,
+              tools, context) and <strong>the agent answers with a stream of typed events</strong>
+              (<code>RUN_STARTED</code>, <code>TEXT_MESSAGE_CONTENT</code>,
+              <code>STATE_DELTA</code>, …) until <code>RUN_FINISHED</code> or
+              <code>RUN_ERROR</code>.
+            </p>
+          </div>
+          <p>
+            If you have used Angular's <code>HttpClient</code> with server-sent events, or an RxJS
+            <code>Observable</code> that emits many values and then completes, you already know the
+            shape. AG-UI adds an <em>agreed vocabulary</em> for those values, so any AG-UI client
+            can talk to any AG-UI agent, whether it is written in TypeScript, Python, or something
+            else, and whatever LLM or framework it uses.
+          </p>
+          <h3>Why not just stream plain text?</h3>
+          <p>
+            Agents do more than chat. They work in steps, call tools, update structured data and
+            sometimes need the user's input. Plain text can't tell your UI “the ticket's priority
+            is now <em>urgent</em>” or “step 2 of 3 finished”. AG-UI events can, which lets you
+            build real UI (cards, progress, forms) instead of only a chat bubble.
+          </p>
+        </section>
+
+        <section id="architecture" tabindex="-1" aria-labelledby="arch-h">
+          <h2 id="arch-h">2. How the demo is wired</h2>
+          <p>
+            The demo is a single Nx Angular application with server-side rendering. Its Express
+            server (the one Angular SSR already uses) doubles as the <strong>agent
+            endpoint</strong>, so there is no separate back-end to run.
+          </p>
+          <figure class="diagram">
+            <svg viewBox="0 0 760 250" role="img" aria-labelledby="arch-title arch-desc">
+              <title id="arch-title">Architecture of the AG-UI demo</title>
+              <desc id="arch-desc">
+                The Angular component uses HttpAgent to POST a RunAgentInput to /api/agent on the
+                Express server. The server runs runTriageAgent, encodes each event as a
+                server-sent event and streams it back. HttpAgent applies the events and calls
+                subscriber callbacks that update Angular signals.
+              </desc>
+              <defs>
+                <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M0 0 10 5 0 10z" fill="currentColor" />
+                </marker>
+              </defs>
+              <text x="20" y="28" font-weight="700">Browser</text>
+              <rect class="box" x="20" y="40" width="200" height="70" rx="8" />
+              <text x="35" y="68">App component</text>
+              <text class="muted" x="35" y="88">signals → template</text>
+              <rect class="box" x="20" y="140" width="200" height="70" rx="8" />
+              <text x="35" y="168">HttpAgent</text>
+              <text class="muted" x="35" y="188">@ag-ui/client</text>
+
+              <text x="520" y="28" font-weight="700">Node / Express (server.ts)</text>
+              <rect class="box" x="520" y="40" width="220" height="70" rx="8" />
+              <text x="535" y="68">POST /api/agent</text>
+              <text class="muted" x="535" y="88">validate · EventEncoder</text>
+              <rect class="box" x="520" y="140" width="220" height="70" rx="8" />
+              <text x="535" y="168">runTriageAgent()</text>
+              <text class="muted" x="535" y="188">async generator of events</text>
+
+              <g style="color: var(--accent)">
+                <path class="arrow" d="M120 110 V140" marker-end="url(#ah)" />
+                <path class="arrow" d="M220 160 C 380 160, 380 75, 520 75" marker-end="url(#ah)" />
+                <text x="300" y="112">① RunAgentInput (JSON)</text>
+                <path class="arrow" d="M630 110 V140" marker-end="url(#ah)" />
+              </g>
+              <g style="color: var(--ok)">
+                <path class="arrow back" d="M520 195 C 400 230, 330 230, 220 195" marker-end="url(#ah)" />
+                <text x="285" y="242">② text/event-stream of AG-UI events</text>
+                <path class="arrow back" d="M90 140 V110" marker-end="url(#ah)" />
+              </g>
+            </svg>
+            <figcaption>
+              Request flows in blue, events flow back in green. Everything happens over one HTTP
+              request.
+            </figcaption>
+          </figure>
+          <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="files-cap">
+            <table>
+              <caption id="files-cap">Files involved (paths relative to <code>apps/ag-ui-demo/src</code>)</caption>
+              <thead>
+                <tr>
+                  <th scope="col">File</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Runs on</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>agent/triage-agent.ts</code></th>
+                  <td>The “agent”: turns a ticket into AG-UI events</td>
+                  <td>Server</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>server.ts</code></th>
+                  <td>HTTP endpoint: validates input, encodes events as SSE</td>
+                  <td>Server</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>app/app.ts</code></th>
+                  <td>Angular component: runs the agent, maps events to signals</td>
+                  <td>Browser</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>app/app.html</code></th>
+                  <td>Template: ticket card, streamed reply, event log</td>
+                  <td>Browser</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Three npm packages from the AG-UI TypeScript SDK do the heavy lifting:</p>
+          <ul>
+            <li>
+              <code>@ag-ui/core</code>: the shared vocabulary: event types (<code>EventType</code>),
+              TypeScript types, and Zod schemas (<code>@ag-ui/core/schemas</code>) for validation.
+            </li>
+            <li><code>@ag-ui/encoder</code>: server side; serialises events onto the wire.</li>
+            <li>
+              <code>@ag-ui/client</code>: client side; <code>HttpAgent</code> sends the request,
+              parses the stream, applies state and messages, and notifies you.
+            </li>
+          </ul>
+          <div class="callout">
+            <p>
+              <strong>Mock agent on purpose.</strong> The demo's agent uses keyword rules instead of
+              an LLM, so it is free, deterministic and works offline. The protocol traffic is
+              exactly what a real LLM-backed agent would send; see
+              <a href="#real-ai">section 9</a> for swapping one in.
+            </p>
+          </div>
+        </section>
+
+        <section id="request" tabindex="-1" aria-labelledby="req-h">
+          <h2 id="req-h">3. The request: <code>RunAgentInput</code></h2>
+          <p>
+            Every interaction is a <strong>run</strong>. A run starts when the client POSTs a
+            single JSON document called <code>RunAgentInput</code>. This is what the demo sends
+            when you click <em>Triage ticket</em>:
+          </p>
+          <pre><code>POST /api/agent
+Content-Type: application/json
+Accept: text/event-stream
+
+{
+  "threadId": "7d0c…",          // conversation id: one per ticket in this demo
+  "runId": "b51e…",             // id of this particular run
+  "state": {},                  // shared state the agent may read/update
+  "messages": [
+    { "id": "4f2a…", "role": "user",
+      "content": "Charged twice\nI was billed twice this month. Thanks" }
+  ],
+  "tools": [],                  // tools the *front-end* offers the agent
+  "context": [],                // extra context items (e.g. current page, user role)
+  "forwardedProps": {}          // free-form passthrough for your own needs
+}</code></pre>
+          <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="input-cap">
+            <table>
+              <caption id="input-cap">RunAgentInput fields</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Field</th>
+                  <th scope="col">Meaning</th>
+                  <th scope="col">In this demo</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>threadId</code></th>
+                  <td>Groups runs into one conversation</td>
+                  <td>New random id per ticket</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>runId</code></th>
+                  <td>Identifies one request/response cycle</td>
+                  <td>Generated by <code>HttpAgent</code></td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>messages</code></th>
+                  <td>Conversation history (user, assistant, tool… messages)</td>
+                  <td>Just the ticket text as a <code>user</code> message</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>state</code></th>
+                  <td>Structured data shared by UI and agent</td>
+                  <td>Empty; the agent creates it</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>tools</code></th>
+                  <td>Front-end tools the agent may ask the UI to run</td>
+                  <td>Not used (see <a href="#exercises">exercises</a>)</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>context</code>, <code>forwardedProps</code></th>
+                  <td>Extra information for the agent</td>
+                  <td>Not used</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Notice that <strong>the client sends the full conversation every time</strong>. The
+            protocol does not require the agent to remember anything between runs, which keeps
+            agents easy to scale and restart.
+          </p>
+        </section>
+
+        <section id="response" tabindex="-1" aria-labelledby="resp-h">
+          <h2 id="resp-h">4. The response: an event stream</h2>
+          <p>
+            The agent responds with <code>Content-Type: text/event-stream</code>
+            (<a href="https://developer.mozilla.org/docs/Web/API/Server-sent_events" target="_blank" rel="noopener">server-sent events</a>).
+            Each event is one JSON object on a <code>data:</code> line, followed by a blank line.
+            This is real output captured from the demo's endpoint (trimmed):
+          </p>
+          <pre><code>HTTP/1.1 200 OK
+Content-Type: text/event-stream; charset=utf-8
+Cache-Control: no-cache
+
+data: {"type":"RUN_STARTED","threadId":"thread-1","runId":"run-1"}
+
+data: {"type":"STATE_SNAPSHOT","snapshot":{"ticket":{"status":"triaging","subject":"Charged twice","category":null,"priority":null,"sentiment":null,"team":null}}}
+
+data: {"type":"STEP_STARTED","stepName":"classify"}
+
+data: {"type":"STATE_DELTA","delta":[{"op":"replace","path":"/ticket/category","value":"billing"}]}
+
+data: {"type":"STEP_FINISHED","stepName":"classify"}
+
+… prioritize and route steps …
+
+data: {"type":"TEXT_MESSAGE_START","messageId":"msg-run-1","role":"assistant"}
+
+data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-run-1","delta":"Classified "}
+
+data: {"type":"TEXT_MESSAGE_CONTENT","messageId":"msg-run-1","delta":"as "}
+
+… more chunks …
+
+data: {"type":"TEXT_MESSAGE_END","messageId":"msg-run-1"}
+
+data: {"type":"STATE_DELTA","delta":[{"op":"replace","path":"/ticket/status","value":"triaged"}]}
+
+data: {"type":"RUN_FINISHED","threadId":"thread-1","runId":"run-1"}</code></pre>
+
+          <h3>The event families used here</h3>
+          <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="events-cap">
+            <table>
+              <caption id="events-cap">AG-UI events emitted by the triage agent</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Family</th>
+                  <th scope="col">Events</th>
+                  <th scope="col">What the UI does with them</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Lifecycle <span class="tag req">required</span></th>
+                  <td><code>RUN_STARTED</code>, <code>RUN_FINISHED</code>, <code>RUN_ERROR</code></td>
+                  <td>Bracket every run. Drive “busy” state and error messages.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Steps <span class="tag opt">optional</span></th>
+                  <td><code>STEP_STARTED</code>, <code>STEP_FINISHED</code></td>
+                  <td>The classify → prioritize → route progress pills.</td>
+                </tr>
+                <tr>
+                  <th scope="row">State <span class="tag opt">optional</span></th>
+                  <td><code>STATE_SNAPSHOT</code>, <code>STATE_DELTA</code></td>
+                  <td>The ticket card. A snapshot replaces state; a delta patches it.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Text <span class="tag opt">optional</span></th>
+                  <td>
+                    <code>TEXT_MESSAGE_START</code>, <code>TEXT_MESSAGE_CONTENT</code>,
+                    <code>TEXT_MESSAGE_END</code>
+                  </td>
+                  <td>The streamed “Agent response” paragraph.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            AG-UI defines more families that this demo doesn't use: <strong>tool calls</strong>
+            (<code>TOOL_CALL_START/ARGS/END/RESULT</code>), <strong>reasoning</strong>,
+            <strong>activity</strong>, <strong>sub-agents</strong>, <code>MESSAGES_SNAPSHOT</code>,
+            and <code>CUSTOM</code>/<code>RAW</code> escape hatches. Only the lifecycle events are
+            mandatory, so you can start small and add families as your UI needs them.
+          </p>
+
+          <h3>State deltas are JSON Patch</h3>
+          <p>
+            <code>STATE_DELTA</code> carries a
+            <a href="https://datatracker.ietf.org/doc/html/rfc6902" target="_blank" rel="noopener">JSON Patch (RFC 6902)</a>
+            array. The agent sends only what changed, and the client applies it to the current
+            state. You never write the patch logic yourself; <code>HttpAgent</code> does it and
+            hands you the resulting state.
+          </p>
+          <pre><code>// state before
+{ "ticket": { "category": null, … } }
+
+// event
+{ "type": "STATE_DELTA",
+  "delta": [{ "op": "replace", "path": "/ticket/category", "value": "billing" }] }
+
+// state after (computed by HttpAgent)
+{ "ticket": { "category": "billing", … } }</code></pre>
+        </section>
+
+        <section id="server" tabindex="-1" aria-labelledby="server-h">
+          <h2 id="server-h">5. Server: the AG-UI endpoint</h2>
+          <p>
+            An AG-UI agent is just <em>“an HTTP endpoint that accepts a
+            <code>RunAgentInput</code> and streams events back”</em>. In this demo it is an Express
+            route added to the SSR server Angular generated:
+          </p>
+          <span class="file">src/server.ts</span>
+          <pre><code>app.post('/api/agent', express.json({ limit: '100kb' }), async (req, res) =&gt; {
+  // ① Validate the request against the official Zod schema
+  const parsed = RunAgentInputSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid RunAgentInput', issues: parsed.error.issues });
+    return;
+  }
+
+  // ② The encoder picks the wire format from the Accept header (SSE here)
+  const encoder = new EventEncoder({ accept: req.get('accept') });
+  res.status(200).set({
+    'Content-Type': encoder.getContentType(),
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+  });
+  res.flushHeaders();
+
+  // ③ Stop the agent if the browser goes away
+  const abort = new AbortController();
+  res.on('close', () =&gt; abort.abort());
+
+  // ④ Pull events from the agent and write each one as soon as it exists
+  try {
+    for await (const event of runTriageAgent(parsed.data, { signal: abort.signal })) {
+      if (abort.signal.aborted) break;
+      res.write(encoder.encode(event));
+    }
+  } catch (error) {
+    if (!abort.signal.aborted) {
+      const message = error instanceof Error ? error.message : 'Agent failed';
+      res.write(encoder.encode({ type: EventType.RUN_ERROR, message } as BaseEvent));
+    }
+  }
+  res.end();
+});</code></pre>
+          <ol>
+            <li>
+              <strong>Validate.</strong> <code>RunAgentInputSchema</code> from
+              <code>@ag-ui/core/schemas</code> rejects malformed input with a normal HTTP 400
+              <em>before</em> streaming starts.
+            </li>
+            <li>
+              <strong>Encode.</strong> <code>EventEncoder.encode()</code> produces the
+              <code>data: {…}\n\n</code> frames you saw above. You never hand-format SSE.
+            </li>
+            <li>
+              <strong>Cancel.</strong> If the user navigates away, the socket closes, the
+              <code>AbortSignal</code> fires and the agent stops working (and, with a real LLM,
+              stops spending tokens).
+            </li>
+            <li>
+              <strong>Stream.</strong> Once the 200 headers are sent you can't change the status
+              code, so failures from then on are reported <em>in-band</em> as a
+              <code>RUN_ERROR</code> event.
+            </li>
+          </ol>
+          <div class="callout">
+            <p>
+              <strong>Angular SSR bonus:</strong> because Angular's dev server runs this same
+              <code>server.ts</code> as middleware, <code>/api/agent</code> works under
+              <code>nx serve</code> and in the production build with no proxy configuration, and
+              the browser calls it same-origin (no CORS).
+            </p>
+          </div>
+        </section>
+
+        <section id="agent" tabindex="-1" aria-labelledby="agent-h">
+          <h2 id="agent-h">6. The agent: an event generator</h2>
+          <p>
+            The agent is written as an <strong>async generator</strong>
+            (<code>async function*</code>). Each <code>yield</code> is one AG-UI event; each
+            <code>await</code> is where real work (or, here, a simulated delay) happens. The
+            endpoint's <code>for await</code> loop writes each event the moment it's yielded,
+            which is what makes the UI feel live.
+          </p>
+          <span class="file">src/agent/triage-agent.ts (simplified)</span>
+          <pre><code>export async function* runTriageAgent(input: RunAgentInput, { delayMs = 250, signal } = {}) {
+  const { threadId, runId } = input;
+  yield { type: EventType.RUN_STARTED, threadId, runId };
+
+  // Read the latest user message: the ticket text
+  const text = contentToText(lastUserMessage(input.messages).content);
+  const triage = triageTicket(text);          // keyword rules → category, priority, …
+
+  // Create the shared state the UI will render
+  yield { type: EventType.STATE_SNAPSHOT, snapshot: { ticket: { status: 'triaging', subject, category: null, … } } };
+
+  // Work in named steps; each step patches part of the state
+  for (const [stepName, changes] of steps) {
+    yield { type: EventType.STEP_STARTED, stepName };
+    await pause(delayMs * 2);                 // ← an LLM/tool call would go here
+    yield { type: EventType.STATE_DELTA, delta: toJsonPatch(changes) };
+    yield { type: EventType.STEP_FINISHED, stepName };
+  }
+
+  // Stream the human-readable answer word by word
+  const messageId = `msg-${runId}`;
+  yield { type: EventType.TEXT_MESSAGE_START, messageId, role: 'assistant' };
+  for (const delta of words(draftReply(triage))) {
+    yield { type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta };
+  }
+  yield { type: EventType.TEXT_MESSAGE_END, messageId };
+
+  yield { type: EventType.STATE_DELTA, delta: [{ op: 'replace', path: '/ticket/status', value: 'triaged' }] };
+  yield { type: EventType.RUN_FINISHED, threadId, runId };
+}</code></pre>
+          <p>Rules this code follows, which every AG-UI agent must respect:</p>
+          <ul>
+            <li>The first event is <code>RUN_STARTED</code>; the last is <code>RUN_FINISHED</code> or <code>RUN_ERROR</code>.</li>
+            <li>
+              Text is bracketed: <code>TEXT_MESSAGE_START</code> → any number of
+              <code>TEXT_MESSAGE_CONTENT</code> → <code>TEXT_MESSAGE_END</code>, all sharing one
+              <code>messageId</code>.
+            </li>
+            <li>
+              Steps are paired by <code>stepName</code>, and state deltas must be valid JSON
+              Patch against the current snapshot.
+            </li>
+          </ul>
+          <p>
+            Separating the generator from the HTTP route also makes the agent trivial to unit-test:
+            <code>triage-agent.spec.ts</code> just collects the yielded events and asserts their
+            order, with no server needed.
+          </p>
+        </section>
+
+        <section id="angular" tabindex="-1" aria-labelledby="angular-h">
+          <h2 id="angular-h">7. Angular: consuming events</h2>
+          <p>
+            On the client, <code>HttpAgent</code> from <code>@ag-ui/client</code> does for AG-UI
+            what <code>HttpClient</code> does for REST: it builds the request, reads the response
+            stream, validates and decodes each event, and keeps the conversation
+            (<code>messages</code>) and <code>state</code> up to date. You plug in a
+            <strong>subscriber</strong>, an object of optional callbacks, and map events onto
+            <strong>signals</strong>.
+          </p>
+          <span class="file">src/app/app.ts (core of the component)</span>
+          <pre><code>protected readonly ticket = signal&lt;Ticket | null&gt;(null);
+protected readonly reply = signal('');
+protected readonly events = signal&lt;LoggedEvent[]&gt;([]);
+protected readonly running = signal(false);
+
+protected async triage(event: SubmitEvent): Promise&lt;void&gt; {
+  event.preventDefault();
+  // …reset signals, set running = true…
+
+  // One thread per ticket; the user's ticket text is the only message.
+  const agent = new HttpAgent({
+    url: '/api/agent',
+    threadId: crypto.randomUUID(),
+    initialMessages: [{ id: crypto.randomUUID(), role: 'user', content: text }],
+  });
+
+  try {
+    await agent.runAgent({}, {
+      onEvent:                   ({ event }) =&gt; this.log(event),                 // every event
+      onStateChanged:            ({ state }) =&gt; this.ticket.set(state.ticket),   // after snapshot/delta applied
+      onStepStartedEvent:        ({ event }) =&gt; this.setStep(event.stepName, 'active'),
+      onStepFinishedEvent:       ({ event }) =&gt; this.setStep(event.stepName, 'done'),
+      onTextMessageContentEvent: ({ event }) =&gt; this.reply.update(r =&gt; r + event.delta),
+      onRunErrorEvent:           ({ event }) =&gt; this.error.set(event.message),
+    });
+  } catch (e) {
+    // network failures, invalid events, or RUN_ERROR end up here too
+  } finally {
+    this.running.set(false);
+  }
+}</code></pre>
+          <h3>Mapping AG-UI ideas to Angular ideas</h3>
+          <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="map-cap">
+            <table>
+              <caption id="map-cap">AG-UI concepts and their Angular counterparts</caption>
+              <thead>
+                <tr>
+                  <th scope="col">AG-UI</th>
+                  <th scope="col">Feels like…</th>
+                  <th scope="col">In the demo</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>HttpAgent</code></th>
+                  <td>A specialised <code>HttpClient</code> for one endpoint</td>
+                  <td>Created per ticket in <code>triage()</code></td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>runAgent()</code></th>
+                  <td>Subscribing to an <code>Observable</code> that completes</td>
+                  <td>Awaited; resolves after <code>RUN_FINISHED</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">Subscriber callbacks</th>
+                  <td>An RxJS observer with per-event-type handlers</td>
+                  <td>Write into signals</td>
+                </tr>
+                <tr>
+                  <th scope="row">Agent <code>state</code></th>
+                  <td>A store the server can patch</td>
+                  <td><code>ticket</code> signal → ticket card</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>abortRun()</code></th>
+                  <td><code>unsubscribe()</code></td>
+                  <td>Not wired yet (see exercises)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>Why this works nicely with modern Angular</h3>
+          <ul>
+            <li>
+              <strong>Signals and zoneless change detection.</strong> Callbacks run outside any
+              Angular API, but because they only call <code>signal.set()</code>/<code>update()</code>,
+              Angular knows exactly which bindings to refresh, chunk by chunk.
+            </li>
+            <li>
+              <strong>Declarative template.</strong> The template only reads signals
+              (<code>@if (ticket(); as t)</code>, <code>{{ reply() }}</code>,
+              <code>@for (event of events(); …)</code>); it knows nothing about the protocol.
+            </li>
+            <li>
+              <strong>SSR-safe.</strong> <code>HttpAgent</code> is only created inside the submit
+              handler, so it never runs during server rendering or prerendering.
+            </li>
+            <li>
+              <strong>Type-safe callbacks.</strong> <code>event.stepName</code>,
+              <code>event.delta</code> and so on are typed by the SDK. Shared types
+              (<code>Ticket</code>, <code>TriageState</code>) are imported with
+              <code>import type</code>, so server code never ends up in the browser bundle.
+            </li>
+          </ul>
+          <details>
+            <summary>Tip: <code>onStateChanged</code> vs <code>onStateDeltaEvent</code></summary>
+            <p>
+              <code>onStateDeltaEvent</code> gives you the raw patch; <code>onStateChanged</code>
+              fires after <code>HttpAgent</code> has applied a snapshot or delta and gives you
+              the complete new state. For rendering, the latter is almost always what you want.
+              The same applies to text: <code>onMessagesChanged</code> gives you the assembled
+              message list if you'd rather not concatenate deltas yourself.
+            </p>
+          </details>
+        </section>
+
+        <section id="timeline" tabindex="-1" aria-labelledby="timeline-h">
+          <h2 id="timeline-h">8. One run, end to end</h2>
+          <p>What happens between clicking <em>Triage ticket</em> and seeing “Triage complete.”:</p>
+          <ol class="flow">
+            <li><span class="n">1</span><div><strong>Component</strong> resets its signals, creates an <code>HttpAgent</code> with the ticket as a user message, and calls <code>runAgent()</code>.</div></li>
+            <li><span class="n">2</span><div><strong>HttpAgent</strong> builds a <code>RunAgentInput</code> (adding a fresh <code>runId</code>) and POSTs it with <code>Accept: text/event-stream</code>.</div></li>
+            <li><span class="n">3</span><div><strong>Express</strong> validates the body, sends <code>200</code> headers immediately, and starts pulling from <code>runTriageAgent()</code>.</div></li>
+            <li><span class="n">4</span><div><code>RUN_STARTED</code> and <code>STATE_SNAPSHOT</code> arrive → the ticket card appears with status <em>triaging</em>.</div></li>
+            <li><span class="n">5</span><div>For each step: <code>STEP_STARTED</code> → pill pulses; <code>STATE_DELTA</code> → a card field fills in; <code>STEP_FINISHED</code> → pill gets a ✓.</div></li>
+            <li><span class="n">6</span><div><code>TEXT_MESSAGE_*</code> events stream → the reply grows word by word. <code>HttpAgent</code> also records it as an assistant message in <code>agent.messages</code>.</div></li>
+            <li><span class="n">7</span><div>A final <code>STATE_DELTA</code> sets status to <em>triaged</em>, then <code>RUN_FINISHED</code> → <code>runAgent()</code> resolves, <code>running</code> becomes <code>false</code>.</div></li>
+          </ol>
+          <p>
+            Open the <a href="/">demo</a> and expand any entry in the <em>AG-UI event stream</em>
+            panel to see the exact JSON of each step above.
+          </p>
+        </section>
+
+        <section id="real-ai" tabindex="-1" aria-labelledby="real-h">
+          <h2 id="real-h">9. Plugging in a real AI agent</h2>
+          <p>
+            The browser never talks to an LLM directly; it only speaks AG-UI. That gives you two
+            clean integration points, and <strong>the Angular code doesn't change in
+            either</strong>.
+          </p>
+          <h3>Option A: call an LLM inside the generator</h3>
+          <p>
+            Keep the Express endpoint and replace the keyword rules with model calls. The job of
+            your code becomes <em>translating the model's stream into AG-UI events</em>. The sketch
+            below is pseudo-code: <code>llm.stream()</code> stands for whichever SDK you use.
+          </p>
+          <pre><code>// pseudo-code: adapt to your LLM SDK
+yield { type: EventType.TEXT_MESSAGE_START, messageId, role: 'assistant' };
+for await (const token of llm.stream({ messages: input.messages, signal })) {
+  yield { type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta: token };
+}
+yield { type: EventType.TEXT_MESSAGE_END, messageId };
+
+// structured output → shared state
+const triage = await llm.json({ schema: TriageSchema, messages: input.messages, signal });
+yield { type: EventType.STATE_DELTA, delta: toJsonPatch(triage) };</code></pre>
+          <p>
+            API keys stay on the server, and the <code>AbortSignal</code> you already pass in
+            cancels the model call when the user leaves.
+          </p>
+          <h3>Option B: point <code>HttpAgent</code> at an existing AG-UI agent</h3>
+          <p>
+            Many agent frameworks and hosted agents can expose an AG-UI endpoint directly (see the
+            <a href="https://docs.ag-ui.com" target="_blank" rel="noopener">integrations list</a>
+            in the AG-UI docs). Then the front-end change is one line:
+          </p>
+          <pre><code>const agent = new HttpAgent({
+  url: 'https://agents.example.com/triage',   // any AG-UI-speaking server, e.g. a Python agent
+  headers: { Authorization: `Bearer ${token}` },
+  threadId,
+  initialMessages,
+});</code></pre>
+          <p>
+            Because the contract is the protocol, you can prototype with the mock agent, ship with
+            a Python agent, and later switch frameworks without touching the component.
+          </p>
+        </section>
+
+        <section id="exercises" tabindex="-1" aria-labelledby="ex-h">
+          <h2 id="ex-h">10. Exercises</h2>
+          <p>Each one teaches another part of the protocol. Run the app with:</p>
+          <pre><code>npm exec -- nx serve ag-ui-demo</code></pre>
+          <details>
+            <summary>1. Add a Cancel button (client-side abort)</summary>
+            <p>
+              Keep the current <code>HttpAgent</code> in a field and call
+              <code>agent.abortRun()</code> from a <code>type="button"</code> button shown while
+              <code>running()</code>. Watch the event log stop and check that the server's
+              <code>res.on('close')</code> handler fires.
+            </p>
+          </details>
+          <details>
+            <summary>2. Add a “language” field to the ticket (state)</summary>
+            <p>
+              Detect a language in <code>triageTicket()</code>, add it to the
+              <code>Ticket</code> type and the initial snapshot, emit it in a new
+              <code>STATE_DELTA</code>, and render it in the card. No client wiring is needed;
+              <code>onStateChanged</code> already delivers it.
+            </p>
+          </details>
+          <details>
+            <summary>3. Emit a <code>CUSTOM</code> event for analytics</summary>
+            <p>
+              Yield <code>{ type: EventType.CUSTOM, name: 'sla', value: { dueInHours: 4 } }</code>
+              for urgent tickets and handle it in <code>onCustomEvent</code>. Custom events are
+              the protocol's escape hatch for app-specific signals.
+            </p>
+          </details>
+          <details>
+            <summary>4. Human in the loop with a front-end tool</summary>
+            <p>
+              Pass <code>tools: [{ name: 'confirmRefund', description: '…', parameters: {…} }]</code>
+              in <code>runAgent()</code>. Have the agent emit
+              <code>TOOL_CALL_START</code>/<code>TOOL_CALL_ARGS</code>/<code>TOOL_CALL_END</code>
+              for billing tickets, show a confirm dialog in Angular, then start a new run whose
+              <code>messages</code> include a <code>tool</code> message with the user's answer.
+            </p>
+          </details>
+          <details>
+            <summary>5. Make the agent fail</summary>
+            <p>
+              Throw an error inside a step. Confirm the endpoint converts it into
+              <code>RUN_ERROR</code>, the UI shows “Run failed: …”, and the button becomes
+              usable again.
+            </p>
+          </details>
+        </section>
+
+        <section id="reference" tabindex="-1" aria-labelledby="ref-h">
+          <h2 id="ref-h">11. Cheat sheet &amp; links</h2>
+          <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="cheat-cap">
+            <table>
+              <caption id="cheat-cap">Quick reference</caption>
+              <thead>
+                <tr>
+                  <th scope="col">I want to…</th>
+                  <th scope="col">Use</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Start an agent run from Angular</th><td><code>new HttpAgent({ url }).runAgent(params, subscriber)</code></td></tr>
+                <tr><th scope="row">React to every event</th><td><code>onEvent</code></td></tr>
+                <tr><th scope="row">Render shared state</th><td><code>onStateChanged</code> → <code>signal.set(state)</code></td></tr>
+                <tr><th scope="row">Stream text</th><td><code>onTextMessageContentEvent</code> or <code>onMessagesChanged</code></td></tr>
+                <tr><th scope="row">Cancel a run</th><td><code>agent.abortRun()</code></td></tr>
+                <tr><th scope="row">Validate input on the server</th><td><code>RunAgentInputSchema</code> from <code>@ag-ui/core/schemas</code></td></tr>
+                <tr><th scope="row">Write events to the response</th><td><code>new EventEncoder({ accept }).encode(event)</code></td></tr>
+                <tr><th scope="row">Report a failure mid-stream</th><td>Yield or write a <code>RUN_ERROR</code> event</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul>
+            <li><a href="https://docs.ag-ui.com" target="_blank" rel="noopener">AG-UI documentation</a></li>
+            <li><a href="https://docs.ag-ui.com/concepts/events" target="_blank" rel="noopener">Event reference</a></li>
+            <li><a href="https://docs.ag-ui.com/sdk/js/client/http-agent" target="_blank" rel="noopener"><code>HttpAgent</code> API</a></li>
+            <li><a href="https://github.com/ag-ui-protocol/ag-ui" target="_blank" rel="noopener">ag-ui-protocol/ag-ui on GitHub</a></li>
+          </ul>
+          <p><a href="/">← Back to the demo</a></p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,2 +1,110 @@
-<app-nx-welcome></app-nx-welcome>
-<router-outlet></router-outlet>
+<header class="page-header">
+  <h1>Support ticket triage</h1>
+  <p>
+    A tiny <a href="https://docs.ag-ui.com" target="_blank" rel="noopener">AG-UI</a> demo. The
+    agent streams lifecycle, step, shared-state and text events; the UI renders them as they
+    arrive. New to AG-UI? Read the <a href="/ag-ui-guide.html">guide for Angular developers</a>.
+  </p>
+</header>
+
+<main class="layout">
+  <div class="column">
+    <section class="panel" aria-labelledby="ticket-form-title">
+      <h2 id="ticket-form-title">1. Incoming ticket</h2>
+      <form (submit)="triage($event)">
+        <label for="ticket">Customer message (first line is the subject)</label>
+        <textarea
+          id="ticket"
+          name="ticket"
+          rows="5"
+          required
+          [value]="ticketText()"
+          (input)="onInput($event)"
+        ></textarea>
+        <div class="form-actions">
+          <span class="samples">
+            Try:
+            @for (sample of samples; track sample.label) {
+              <button type="button" class="link" (click)="ticketText.set(sample.text)">
+                {{ sample.label }}
+              </button>
+            }
+          </span>
+          <button type="submit" [disabled]="running()">
+            {{ running() ? 'Triaging…' : 'Triage ticket' }}
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="state-title" [attr.aria-busy]="running()">
+      <h2 id="state-title">2. Ticket card <small>(shared state)</small></h2>
+      <ol class="steps">
+        @for (step of steps(); track step.name) {
+          <li [class]="step.status">{{ step.name }}</li>
+        }
+      </ol>
+      @if (ticket(); as t) {
+        <dl class="ticket">
+          <dt>Subject</dt>
+          <dd>{{ t.subject }}</dd>
+          <dt>Status</dt>
+          <dd><span class="badge" [attr.data-value]="t.status">{{ t.status }}</span></dd>
+          <dt>Category</dt>
+          <dd>{{ t.category ?? '…' }}</dd>
+          <dt>Priority</dt>
+          <dd>
+            @if (t.priority) {
+              <span class="badge" [attr.data-value]="t.priority">{{ t.priority }}</span>
+            } @else {
+              …
+            }
+          </dd>
+          <dt>Sentiment</dt>
+          <dd>{{ t.sentiment ?? '…' }}</dd>
+          <dt>Team</dt>
+          <dd>{{ t.team ?? '…' }}</dd>
+        </dl>
+      } @else {
+        <p class="muted">Submit a ticket to see the agent fill in this card.</p>
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="reply-title">
+      <h2 id="reply-title">3. Agent response <small>(streamed text)</small></h2>
+      @if (reply()) {
+        <p class="reply">{{ reply() }}</p>
+      } @else {
+        <p class="muted">The diagnosis and a suggested reply will stream here.</p>
+      }
+      <p role="status" class="status">
+        @if (error(); as message) {
+          <span class="error">Run failed: {{ message }}</span>
+        } @else if (!running() && ticket()?.status === 'triaged') {
+          Triage complete.
+        }
+      </p>
+    </section>
+  </div>
+
+  <section class="panel log" aria-labelledby="log-title">
+    <h2 id="log-title">AG-UI event stream <small>({{ events().length }})</small></h2>
+    @if (events().length) {
+      <ol>
+        @for (event of events(); track event.seq) {
+          <li>
+            <details>
+              <summary>
+                <span class="seq">{{ event.seq }}</span>
+                <code [attr.data-type]="event.type">{{ event.type }}</code>
+              </summary>
+              <pre>{{ event.payload }}</pre>
+            </details>
+          </li>
+        }
+      </ol>
+    } @else {
+      <p class="muted">Events received from <code>POST /api/agent</code> will appear here.</p>
+    }
+  </section>
+</main>

@@ -1,13 +1,101 @@
-import { Component } from '@angular/core';
-import { RouterModule } from '@angular/router';
-import { NxWelcome } from './nx-welcome';
+import { HttpAgent } from '@ag-ui/client';
+import type { BaseEvent } from '@ag-ui/core';
+import { Component, computed, signal } from '@angular/core';
+import type { Ticket, TriageState } from '../agent/triage-agent';
+
+type StepStatus = 'pending' | 'active' | 'done';
+
+interface LoggedEvent {
+  seq: number;
+  type: string;
+  payload: string;
+}
+
+const STEPS = ['classify', 'prioritize', 'route'] as const;
+
+const SAMPLES = [
+  {
+    label: 'Outage',
+    text: 'Dashboard is down for all our users\nSince 9:00 every page returns a 503 error. Our whole support team is blocked — please fix this ASAP!!',
+  },
+  {
+    label: 'Billing',
+    text: 'Charged twice for my March invoice\nHi, I was billed twice for the Pro subscription this month. Could you refund the duplicate payment? Thanks.',
+  },
+  {
+    label: 'Feature idea',
+    text: 'Dark mode would be great\nLove the app! It would be nice to have a dark mode for late-night work.',
+  },
+];
 
 @Component({
-  imports: [NxWelcome, RouterModule],
   selector: 'app-root',
   templateUrl: './app.html',
-  styleUrl: './app.css',
 })
 export class App {
-  protected title = 'ag-ui-demo';
+  protected readonly samples = SAMPLES;
+  protected readonly ticketText = signal(SAMPLES[0].text);
+  protected readonly running = signal(false);
+  protected readonly ticket = signal<Ticket | null>(null);
+  protected readonly reply = signal('');
+  protected readonly error = signal<string | null>(null);
+  protected readonly events = signal<LoggedEvent[]>([]);
+  protected readonly stepStatus = signal<Record<string, StepStatus>>({});
+  protected readonly steps = computed(() =>
+    STEPS.map((name) => ({ name, status: this.stepStatus()[name] ?? 'pending' })),
+  );
+
+  protected onInput(event: Event): void {
+    this.ticketText.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  protected async triage(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    const text = this.ticketText().trim();
+    if (!text || this.running()) return;
+
+    this.running.set(true);
+    this.ticket.set(null);
+    this.reply.set('');
+    this.error.set(null);
+    this.events.set([]);
+    this.stepStatus.set({});
+
+    // One thread per ticket; the user's ticket text is the only message.
+    const agent = new HttpAgent({
+      url: '/api/agent',
+      threadId: crypto.randomUUID(),
+      initialMessages: [{ id: crypto.randomUUID(), role: 'user', content: text }],
+    });
+
+    try {
+      await agent.runAgent(
+        {},
+        {
+          onEvent: ({ event }) => this.log(event),
+          onStateChanged: ({ state }) => this.ticket.set((state as TriageState).ticket ?? null),
+          onStepStartedEvent: ({ event }) => this.setStep(event.stepName, 'active'),
+          onStepFinishedEvent: ({ event }) => this.setStep(event.stepName, 'done'),
+          onTextMessageContentEvent: ({ event }) => this.reply.update((r) => r + event.delta),
+          onRunErrorEvent: ({ event }) => this.error.set(event.message),
+        },
+      );
+    } catch (e) {
+      this.error.update((current) => current ?? (e instanceof Error ? e.message : 'Run failed'));
+    } finally {
+      this.running.set(false);
+    }
+  }
+
+  private log(event: BaseEvent): void {
+    const { type, ...payload } = event;
+    this.events.update((list) => [
+      ...list,
+      { seq: list.length + 1, type, payload: JSON.stringify(payload, null, 2) },
+    ]);
+  }
+
+  private setStep(name: string, status: StepStatus): void {
+    this.stepStatus.update((s) => ({ ...s, [name]: status }));
+  }
 }
