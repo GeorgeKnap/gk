@@ -78,7 +78,11 @@
         "buildTarget": "gk-cv:build",
         "staticFilePath": "dist/apps/gk-cv/browser",
         "spa": true
-      }
+      },
+      "readyWhen": {
+        "signal": true
+      },
+      "dependsOn": ["build"]
     }
   }
 }

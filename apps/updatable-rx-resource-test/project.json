@@ -71,7 +71,11 @@
         "buildTarget": "updatable-rx-resource-test:build",
         "staticFilePath": "dist/apps/updatable-rx-resource-test/browser",
         "spa": true
-      }
+      },
+      "readyWhen": {
+        "signal": true
+      },
+      "dependsOn": ["build"]
     }
   }
 }

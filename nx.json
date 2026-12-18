@@ -68,5 +68,12 @@
       "style": "css",
       "unitTestRunner": "vitest-angular"
     }
+  },
+  "nxCloudId": "6b253d6e0240cfc28a320a02",
+  "migrate": {
+    "agentic": true
+  },
+  "affected": {
+    "legacy": true
   }
 }
