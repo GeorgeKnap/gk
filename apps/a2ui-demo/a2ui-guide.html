@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>From prompt to Angular components | A2UI Café</title>
+    <style>
+      :root {
+        color-scheme: light;
+        background: #f8f4ec;
+        color: #28221e;
+        font:
+          1rem/1.65 system-ui,
+          sans-serif;
+      }
+
+      body {
+        max-inline-size: 74ch;
+        margin: 0 auto;
+        padding: 2rem clamp(1rem, 5vw, 3rem);
+      }
+
+      header {
+        border-block-start: 0.35rem solid #395e48;
+      }
+
+      h1,
+      h2 {
+        font-family: Georgia, serif;
+        line-height: 1.15;
+      }
+
+      h1 {
+        font-size: clamp(2.2rem, 6vw, 3.6rem);
+        margin-block: 0.4em;
+      }
+
+      h2 {
+        font-size: 1.75rem;
+      }
+
+      nav ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.25rem;
+        padding-inline-start: 1.25rem;
+      }
+
+      section,
+      footer {
+        border-block-start: 1px solid #c9c0b3;
+        margin-block-start: 2rem;
+      }
+
+      a {
+        color: #20553b;
+        text-underline-offset: 0.15em;
+      }
+
+      :focus-visible {
+        outline: 0.18rem solid #855033;
+        outline-offset: 0.2rem;
+      }
+
+      .eyebrow {
+        color: #395e48;
+        font-size: 0.875rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+      }
+
+      .takeaway {
+        background: #e8eee5;
+        border-inline-start: 0.25rem solid #395e48;
+        padding: 0.9rem 1.1rem;
+      }
+
+      code {
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 0.9em;
+        overflow-wrap: anywhere;
+      }
+
+      pre {
+        background: #2a2520;
+        color: #fff7eb;
+        border-radius: 0.5rem;
+        padding: 1rem;
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p class="eyebrow">A2UI Café · Angular engineering guide · Protocol v1.0</p>
+      <h1>From prompt to Angular components</h1>
+      <p>
+        Follow a request for a honey oat latte from the browser to OpenAI and back. The model
+        describes the interface; your application decides what can render and what actions can do.
+      </p>
+    </header>
+
+    <nav aria-label="On this page">
+      <ul>
+        <li><a href="#request">Send a prompt</a></li>
+        <li><a href="#model">Call OpenAI</a></li>
+        <li><a href="#stream">Stream the response</a></li>
+        <li><a href="#render">Render in Angular</a></li>
+        <li><a href="#action">Send an action back</a></li>
+        <li><a href="#try">Try it</a></li>
+      </ul>
+    </nav>
+
+    <main>
+      <p class="takeaway">
+        <strong>The key distinction:</strong> The model can choose, arrange, and bind existing
+        components. It does not write Angular templates, register component classes, or send
+        executable UI code. A2UI JSON is the contract between the server and renderer.
+      </p>
+
+      <section id="request">
+        <h2>1. Angular sends the prompt to Express</h2>
+        <p>
+          The <a href="src/app/features/playground/playground.ts">Playground</a> submits its prompt
+          through <a href="src/app/agent/agent-session.ts">AgentSession</a>. The service uses
+          <code>fetch</code> to POST JSON to <code>/api/agent</code> on the same origin. It sends a
+          session ID so follow-up turns can reuse server-side conversation and surface state.
+        </p>
+        <pre tabindex="0" aria-label="Example POST request"><code>POST /api/agent
+Content-Type: application/json
+
+{"sessionId":"demo-session","prompt":"Show me the honey oat latte."}</code></pre>
+        <p>
+          The <a href="src/server.ts">Express endpoint</a> accepts exactly one of
+          <code>prompt</code> or <code>message</code>. Angular SSR serves the app shell; it does not
+          make the model call when the page loads.
+        </p>
+      </section>
+
+      <section id="model">
+        <h2>2. Express asks OpenAI for a catalog-constrained UI</h2>
+        <p>
+          <a href="src/server/cafe-agent-service.ts">CafeAgentService.runTurn</a> builds a system
+          prompt from the café rules, server-owned menu, and the A2UI processor's generated
+          instructions. It sends that prompt, recent conversation history, and the current request
+          to OpenAI Chat Completions with <code>stream: true</code>. The API key stays in the server
+          environment.
+        </p>
+        <p>
+          The model is asked to return <strong>A2UI Express</strong>, a text format for describing
+          surfaces, components, and data. A2UI Express is the model-facing format; it is not the
+          Express HTTP framework and it is not the JSON that Angular consumes. The prompt guides the
+          model; the server-side parser and catalog enforce the wire contract.
+        </p>
+      </section>
+
+      <section id="stream">
+        <h2>3. The server compiles model chunks and streams A2UI JSON</h2>
+        <p>
+          Model deltas can end mid-statement. The service feeds their text into the
+          <code>@a2ui/agent</code> stream processor, which incrementally compiles and validates A2UI
+          output. Only A2UI message parts are forwarded; conversational text from the model is not
+          sent to the renderer. Express writes each accepted JSON envelope as a server-sent event
+          (SSE), ending the event with a blank line.
+        </p>
+        <pre tabindex="0" aria-label="Example server-sent event"><code>event: message
+data: {"version":"1.0","createSurface":{"surfaceId":"cafe-order","catalogId":"https://gk.dev/catalogs/cafe/v1/catalog.json"}}
+
+</code></pre>
+        <p>
+          The browser reads the <em>POST response</em> using <code>fetch</code> and a stream reader,
+          not <code>EventSource</code>. It buffers decoded text until an event boundary, parses the
+          JSON, and passes the message to <code>A2uiRendererService.processMessages</code>. One
+          model delta, one network chunk, and one A2UI message are three different units.
+        </p>
+        <p>
+          Before opening the stream, the endpoint can return HTTP errors such as an invalid request
+          (400) or missing key (503). After headers have been sent, it reports request failures as
+          an <code>event: error</code> in the stream. Angular exposes those failures through its
+          session signals.
+        </p>
+      </section>
+
+      <section id="render">
+        <h2>4. Angular turns messages into component instances</h2>
+        <p>
+          A <strong>surface</strong> is a named UI instance with a component tree and a data model.
+          The <a href="src/app/features/replay/replay-fixture.ts">Replay fixture</a> isolates the
+          three messages below. Live turns can also update an existing surface or delete it.
+        </p>
+        <ol>
+          <li><code>createSurface</code> identifies the surface and its allowed catalog.</li>
+          <li>
+            <code>updateComponents</code> describes the tree. Component IDs link parents to
+            children; props can be literal values or bindings such as
+            <code>{"@path":"/item/name"}</code>.
+          </li>
+          <li>
+            <code>updateDataModel</code> writes values such as <code>item.name</code> and
+            <code>item.price</code>. The existing card displays the resolved name and price without
+            needing another component-tree message.
+          </li>
+        </ol>
+        <pre tabindex="0" aria-label="Menu card configuration from the replay"><code>{
+  "id": "drink",
+  "component": "CafeMenuItem",
+  "itemId": "oat-latte",
+  "name": {"@path": "/item/name"},
+  "description": {"@path": "/item/description"},
+  "price": {"@path": "/item/price"},
+  "category": "drink",
+  "badge": {"@path": "/item/badge"}
+}</code></pre>
+        <p>
+          <a href="src/app/a2ui/cafe-contract.ts">The shared schema</a> defines accepted props.
+          <a href="src/app/a2ui/cafe-catalog.ts">The browser catalog</a> registers the schema's
+          <code>CafeMenuItem</code> name against the compiled
+          <a href="src/app/a2ui/menu-item-card.ts">CafeMenuItemComponent</a>. Its computed signals
+          read resolved prop values; Angular owns the template and formats the price. The
+          <a href="src/app/features/playground/playground.html">Playground template</a> hosts the
+          result with <code>&lt;a2ui-v09-surface [surfaceId]="surfaceId" /&gt;</code>. The selector
+          is the one exported by this renderer package; the messages here use v1.0.
+        </p>
+        <p class="takeaway">
+          To add an agent-selectable Angular component, define its allowed props in the shared
+          contract, expose that schema in the server catalog, and register the component in the
+          browser catalog. Use dynamic schemas for props that should accept data bindings.
+        </p>
+      </section>
+
+      <section id="action">
+        <h2>5. A button can start the next turn</h2>
+        <ol>
+          <li>
+            A generated <code>Button</code> can declare a <code>place_order</code> event with an
+            <code>itemId</code> in its context. Clicking it produces a renderer-to-agent action
+            containing the surface ID, source component ID, and resolved context.
+          </li>
+          <li>
+            The <a href="src/app/a2ui/cafe-renderer-providers.ts">renderer provider</a> forwards the
+            action through the action bus to <code>AgentSession</code>. The service posts it to the
+            same endpoint as <code>{sessionId, message}</code> instead of a prompt.
+          </li>
+          <li>
+            Express validates the A2UI envelope. The café service looks up the item ID in its own
+            menu and asks the model for confirmation UI. The confirmation comes back through the
+            same SSE pipeline.
+          </li>
+        </ol>
+        <p>
+          This is a simulated order: no payment or persistent order record is created. In a real
+          app, authorize the action and use the backend transaction result before rendering
+          confirmation. A catalog limits what the model can render; it does not authorize actions.
+        </p>
+      </section>
+
+      <section id="try">
+        <h2>Try it in the demo</h2>
+        <ol>
+          <li>
+            From the workspace root, run <code>npx nx serve a2ui-demo</code> and open
+            <a href="http://localhost:4200/replay">Replay</a>. No API key is needed for this route.
+          </li>
+          <li>
+            Advance through the messages. After step two, the card exists; after step three, check
+            that it displays <strong>Honey oat latte</strong> and <strong>$5.25</strong>.
+          </li>
+          <li>
+            To observe the live round trip, follow the <a href="README.md">README's key setup</a>,
+            open the <a href="http://localhost:4200/">Playground</a>, and ask for the latte. Use
+            <strong>Inspect messages</strong> to compare the incoming A2UI envelopes with the
+            outgoing action if the generated surface includes an order button.
+          </li>
+        </ol>
+      </section>
+    </main>
+
+    <footer>
+      <p><a href="https://a2ui.org/">A2UI protocol documentation</a></p>
+    </footer>
+  </body>
+</html>

@@ -14,10 +14,17 @@
     "release": "nx release"
   },
   "dependencies": {
+    "@a2ui/agent": "^0.4.0",
+    "@a2ui/angular": "^0.18.0",
+    "@a2ui/markdown-it": "^0.2.6",
+    "@a2ui/web_core": "^0.18.0",
+    "@angular/forms": "^22.2.4",
     "@angular/platform-server": "~22.2.3",
     "@angular/router": "~22.2.3",
     "@angular/ssr": "~22.2.3",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "openai": "^7.79.0",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@angular-devkit/core": "~22.2.3",

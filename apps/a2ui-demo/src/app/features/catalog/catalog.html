@@ -1,0 +1,67 @@
+<section class="page">
+  <header class="intro">
+    <p class="eyebrow">The shared contract</p>
+    <h1>Only approved components get to render.</h1>
+    <p>
+      The same catalog is loaded by the agent and the Angular renderer. The agent can arrange these
+      components and bind data to them, but it cannot send markup or executable code.
+    </p>
+  </header>
+
+  <section class="catalog-meta" aria-label="Catalog metadata">
+    <div>
+      <span class="meta-label">Protocol</span>
+      <strong>A2UI 1.0</strong>
+    </div>
+    <div>
+      <span class="meta-label">Catalog ID</span>
+      <code>{{ catalogId }}</code>
+    </div>
+    <div>
+      <span class="meta-label">Renderer</span>
+      <strong>Native Angular components</strong>
+    </div>
+  </section>
+
+  <div class="catalog-groups">
+    @for (group of groups; track group.name) {
+    <section class="catalog-group" [attr.aria-labelledby]="'group-' + group.name">
+      <div class="group-heading">
+        <h2 [id]="'group-' + group.name">{{ group.name }}</h2>
+        <span>{{ group.entries.length }} components</span>
+      </div>
+      <div class="entry-grid">
+        @for (entry of group.entries; track entry.name) {
+        <article class="entry-card" [class.custom]="entry.custom">
+          <div class="entry-topline">
+            <code>{{ entry.name }}</code>
+            @if (entry.custom) {
+            <span class="custom-badge">Custom Angular component</span>
+            } @else {
+            <span class="basic-badge">A2UI Basic catalog</span>
+            }
+          </div>
+          <p>{{ entry.summary }}</p>
+          @if (entry.properties) {
+          <ul class="properties" aria-label="Component properties">
+            @for (property of entry.properties; track property) {
+            <li>{{ property }}</li>
+            }
+          </ul>
+          }
+        </article>
+        }
+      </div>
+    </section>
+    }
+  </div>
+
+  <aside class="learning-note">
+    <span aria-hidden="true">↳</span>
+    <p>
+      Add a component by defining its schema, implementing its Angular view, and registering both in
+      the catalog. The agent then receives the component's description and valid properties in its
+      generated prompt.
+    </p>
+  </aside>
+</section>

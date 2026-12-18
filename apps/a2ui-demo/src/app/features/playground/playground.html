@@ -1,0 +1,160 @@
+<section class="page">
+  <header class="page-heading">
+    <p class="eyebrow"><span aria-hidden="true">✦</span> A small, agent-built experience</p>
+    <div class="heading-row">
+      <div>
+        <h1>Tell us what sounds good.</h1>
+        <p class="lede">
+          The agent chooses a layout from the café catalog. Angular renders every approved
+          component.
+        </p>
+      </div>
+      <button
+        #inspectorToggle
+        class="text-button inspector-toggle"
+        type="button"
+        [attr.aria-expanded]="inspectorOpen()"
+        aria-controls="message-inspector"
+        (click)="inspectorOpen.update((open) => !open)"
+      >
+        <span aria-hidden="true">JSON</span>
+        {{ inspectorOpen() ? 'Hide' : 'Inspect' }} messages
+      </button>
+    </div>
+  </header>
+
+  <div class="playground-grid">
+    <section class="request-panel" aria-labelledby="request-heading">
+      <div class="panel-heading">
+        <span class="step-number">01</span>
+        <div>
+          <h2 id="request-heading">Your request</h2>
+          <p>Ask naturally. No forms to fill out first.</p>
+        </div>
+      </div>
+
+      <div class="examples" aria-label="Example requests">
+        @for (prompt of examplePrompts; track prompt) {
+        <button type="button" class="prompt-chip" (click)="choosePrompt(prompt)">
+          {{ prompt }}
+        </button>
+        }
+      </div>
+
+      <form class="prompt-form" aria-labelledby="request-heading" (submit)="submitPrompt($event)">
+        <label for="cafe-prompt">What would you like?</label>
+        <textarea
+          id="cafe-prompt"
+          [formField]="promptForm.text"
+          rows="3"
+          placeholder="e.g. Something warm with oat milk…"
+          aria-describedby="prompt-help prompt-error"
+        ></textarea>
+        <div class="input-meta">
+          <span id="prompt-help">Up to 500 characters</span>
+          <span>{{ promptModel().text.length }}/500</span>
+        </div>
+        @if (promptForm.text().touched() && promptForm.text().invalid()) {
+        <p class="field-error" id="prompt-error">{{ promptForm.text().errors()[0]?.message }}</p>
+        } @else {
+        <span class="visually-hidden" id="prompt-error"></span>
+        }
+        <button class="primary-button" type="submit" [disabled]="!canSend()">
+          @if (agent.isBusy()) {
+          <span class="spinner" aria-hidden="true"></span>
+          Thinking } @else { Ask the café agent
+          <span aria-hidden="true">↗</span>
+          }
+        </button>
+      </form>
+
+      <div class="status" role="status" aria-live="polite">
+        <span
+          class="status-dot"
+          [class.busy]="agent.isBusy()"
+          [class.failed]="agent.status() === 'error'"
+        ></span>
+        <span>{{ agent.statusLabel() }}</span>
+      </div>
+      @if (agent.error()) {
+      <div class="error-card" role="alert">
+        <strong>Couldn’t reach the agent</strong>
+        <p>{{ agent.error() }}</p>
+        @if (agent.error().includes('OPENAI_API_KEY')) {
+        <a routerLink="/replay">Explore a recorded A2UI response instead</a>
+        }
+      </div>
+      }
+
+      <aside class="safety-note">
+        <span class="lock-icon" aria-hidden="true">◇</span>
+        <p>
+          The model sends declarative A2UI messages—not HTML or JavaScript. Only components in the
+          <a routerLink="/catalog">approved catalog</a> can render.
+        </p>
+      </aside>
+    </section>
+
+    <section class="surface-panel" aria-labelledby="surface-heading">
+      <div class="panel-heading surface-heading">
+        <span class="step-number">02</span>
+        <div>
+          <h2 id="surface-heading">The generated surface</h2>
+          <p>Agent-selected components, rendered natively in Angular.</p>
+        </div>
+      </div>
+
+      <div class="surface-stage">
+        @if (hasSurface()) {
+        <a2ui-v09-surface [surfaceId]="surfaceId" />
+        } @else {
+        <div class="empty-state">
+          <div class="empty-illustration" aria-hidden="true">
+            <span class="cup-steam">〰</span>
+            <span class="cup">☕</span>
+          </div>
+          <h3>Your next favorite starts here</h3>
+          <p>
+            Send a request and the agent will compose a café menu from the approved Angular
+            components.
+          </p>
+          <span class="empty-caption">Nothing is generated until you ask</span>
+        </div>
+        }
+      </div>
+      <div class="surface-caption">
+        <span class="live-indicator" aria-hidden="true"></span>
+        <span>Rendered with the A2UI Angular renderer</span>
+        <a routerLink="/catalog">View catalog <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </div>
+
+  @defer (when inspectorOpen()) { @if (inspectorOpen()) {
+  <section class="inspector" id="message-inspector" aria-labelledby="inspector-heading">
+    <div class="inspector-heading">
+      <div>
+        <p class="eyebrow">Under the hood</p>
+        <h2 id="inspector-heading">A2UI message stream</h2>
+      </div>
+      <button class="text-button" type="button" (click)="agent.clearTrace()">Clear trace</button>
+    </div>
+    @if (agent.trace().length) {
+    <ol class="trace-list">
+      @for (entry of agent.trace(); track $index) {
+      <li>
+        <span class="trace-direction" [class.inbound]="entry.direction === 'from agent'">
+          {{ entry.direction }}
+        </span>
+        <pre><code>{{ entry.payload | json }}</code></pre>
+      </li>
+      }
+    </ol>
+    } @else {
+    <p class="inspector-empty">Messages will appear here as the agent responds.</p>
+    }
+  </section>
+  } } @placeholder {
+  <span class="visually-hidden">Message inspector loads when opened.</span>
+  }
+</section>

@@ -1,0 +1,110 @@
+<section class="page">
+  <header class="intro">
+    <p class="eyebrow">A2UI, one message at a time</p>
+    <h1>Watch a surface come to life.</h1>
+    <p>
+      A2UI v1.0 separates a rendered surface from its components and data. Step through this saved
+      stream to see how each message changes the Angular-rendered result.
+    </p>
+  </header>
+
+  <section class="replay-layout" aria-label="A2UI message replay">
+    <div class="stream-panel">
+      <div class="stream-heading">
+        <div>
+          <span class="panel-label">Recorded response</span>
+          <h2>Three messages, one native UI</h2>
+        </div>
+        <span class="version-chip">v1.0</span>
+      </div>
+
+      <ol class="step-list">
+        @for (title of stepTitles; track title; let index = $index) {
+        <li [class.current]="step() === index" [class.done]="step() > index">
+          <span class="step-index">
+            @if (step() > index) {
+            <span aria-hidden="true">✓</span>
+            } @else { {{ index + 1 }} }
+          </span>
+          <div>
+            <strong>{{ title }}</strong>
+            <small>
+              @switch (index) { @case (0) { Identifies the catalog and opens a surface } @case (1) {
+              Defines components and their parent-child links } @case (2) { Fills data bindings such
+              as <code>@path</code> } }
+            </small>
+          </div>
+        </li>
+        }
+      </ol>
+
+      <div class="controls">
+        @if (step() === 0) {
+        <button class="primary-button" type="button" (click)="advance()">
+          Start replay <span aria-hidden="true">→</span>
+        </button>
+        } @else if (isComplete()) {
+        <button class="primary-button" type="button" (click)="restart()">
+          Replay from start <span aria-hidden="true">↻</span>
+        </button>
+        } @else {
+        <button class="primary-button" type="button" (click)="advance()">
+          Next message <span aria-hidden="true">→</span>
+        </button>
+        <button class="secondary-button" type="button" (click)="restart()">Restart</button>
+        }
+        <span class="progress-label">{{ step() }} / {{ totalSteps }} received</span>
+      </div>
+      @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+      }
+
+      <section class="wire-log" aria-labelledby="wire-heading">
+        <div class="wire-heading">
+          <h3 id="wire-heading">Wire messages</h3>
+          <span>JSON · A2UI 1.0</span>
+        </div>
+        @if (appliedMessages().length) { @for (message of appliedMessages(); track $index) {
+        <details [open]="$last">
+          <summary>Message {{ $index + 1 }} · {{ stepTitles[$index] }}</summary>
+          <pre><code>{{ message | json }}</code></pre>
+        </details>
+        } } @else {
+        <p class="wire-empty">Start the replay to inspect each protocol message.</p>
+        }
+      </section>
+    </div>
+
+    <div class="preview-panel">
+      <div class="preview-heading">
+        <div>
+          <span class="panel-label">Client renderer</span>
+          <h2>Angular surface</h2>
+        </div>
+        <span class="render-status">
+          <span aria-hidden="true"></span>
+          Live
+        </span>
+      </div>
+      <div class="preview-stage">
+        @if (hasComponents()) {
+        <a2ui-v09-surface [surfaceId]="surfaceId()" />
+        } @else {
+        <div class="preview-empty">
+          @if (step() === 0) {
+          <span aria-hidden="true">☕</span>
+          <p>The surface appears as the message stream arrives.</p>
+          } @else {
+          <span aria-hidden="true">◌</span>
+          <p>The surface exists. Its component tree arrives in the next message.</p>
+          }
+        </div>
+        }
+      </div>
+      <p class="preview-caption">
+        These JSON messages are validated and mapped to registered Angular components. No generated
+        markup is executed.
+      </p>
+    </div>
+  </section>
+</section>

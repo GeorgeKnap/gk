@@ -10,10 +10,13 @@ describe('App', () => {
     }).compileComponents();
   });
 
-  it('should render title', async () => {
+  it('renders the app navigation', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('A2UI demo');
+    expect(compiled.querySelector('.brand strong')?.textContent).toContain('A2UI Café');
+    expect(compiled.querySelector('nav[aria-label="Main navigation"]')?.textContent).toContain(
+      'Catalog',
+    );
   });
 });

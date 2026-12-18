@@ -1,2 +1,28 @@
-<h1>A2UI demo</h1>
-<router-outlet />
+<div class="app-shell">
+  <header class="site-header">
+    <a class="brand" routerLink="/" aria-label="A2UI Café home">
+      <span class="brand-mark" aria-hidden="true">a2</span>
+      <span>
+        <strong>A2UI Café</strong>
+        <small>Generative UI playground</small>
+      </span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
+        >Playground</a
+      >
+      <a routerLink="/catalog" routerLinkActive="active">Catalog</a>
+      <a routerLink="/replay" routerLinkActive="active">Replay</a>
+    </nav>
+    <span class="protocol-badge">A2UI <b>1.0</b></span>
+  </header>
+  <main>
+    <router-outlet />
+  </main>
+  <footer>
+    <span>Agent-authored layout. Angular-rendered components.</span>
+    <a href="https://a2ui.org/" target="_blank" rel="noreferrer"
+      >How A2UI works <span aria-hidden="true">↗</span></a
+    >
+  </footer>
+</div>
