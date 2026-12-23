@@ -108,15 +108,6 @@ export const skillGroups: readonly SkillGroup[] = [
   },
 ];
 
-export const codingStyle: readonly string[] = [
-  'Declarative instead of imperative code',
-  'Pure functions',
-  'Correct solutions instead of quick hacks',
-  'Well structured components: smart/dumb separation, SOLID principles',
-  'Well tested components with Jest/Vitest, Cypress component testing and Cypress E2E',
-  'Component harnesses that make tests easy to write',
-];
-
 export const experience: readonly Job[] = [
   {
     company: 'Solare Datensysteme GmbH (BKW Energie AG)',

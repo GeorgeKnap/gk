@@ -51,7 +51,7 @@ export class Nav {
   protected readonly links = [
     { href: '#skills', label: 'Skills' },
     { href: '#experience', label: 'Experience' },
-    { href: '#principles', label: 'Style' },
+    { href: '#certificate', label: 'Certificate' },
     { href: '#education', label: 'Education' },
   ];
 }
