@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Certificate } from './certificate';
 import { Contact } from './contact';
 import { Education } from './education';
 import { Experience } from './experience';
 import { Hero } from './hero';
 import { Nav } from './nav';
-import { Principles } from './principles';
 import { Skills } from './skills';
 
 @Component({
-  imports: [Nav, Hero, Skills, Experience, Principles, Education, Contact],
+  imports: [Nav, Hero, Skills, Experience, Certificate, Education, Contact],
   selector: 'gk-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -17,7 +17,7 @@ import { Skills } from './skills';
       <gk-hero />
       <gk-skills />
       <gk-experience />
-      <gk-principles />
+      <gk-certificate />
       <gk-education />
     </main>
     <gk-contact />
