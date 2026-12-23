@@ -119,7 +119,8 @@ export const experience: readonly Job[] = [
       'Built and maintained Angular system for monitoring ~450,000 industrial PV installations across 140 countries.',
       'Lead and mentor team members, and optimize the Nx pipeline to bring its performance into CI for a smooth developer experience.',
     ],
-    stack: 'Nx 22+, Angular 22+, Material design system, Highcharts, AG Grid, Tailwind, Jest/Vitest, Cypress, Storybook, Oxlint, Oxfmt',
+    stack:
+      'Nx 22+, Angular 22+, Material design system, Highcharts, AG Grid, Tailwind, Jest/Vitest, Cypress, Storybook, Oxlint, Oxfmt',
   },
   {
     company: 'Entain Services Austria',
@@ -171,7 +172,8 @@ export const experience: readonly Job[] = [
     summary: [
       'Led a small team responsible for the technical design, architecture and development of Angular web apps, mostly GIS and crisis management systems for Prague City Council and Police Departments.',
     ],
-    stack: 'Angular, Angular Material, AngularJS, Bootstrap, AG Grid, Leaflet, ArcGIS, ServiceStack, .NET 4.6 & .NET Core, MSSQL, ElasticSearch',
+    stack:
+      'Angular, Angular Material, AngularJS, Bootstrap, AG Grid, Leaflet, ArcGIS, ServiceStack, .NET 4.6 & .NET Core, MSSQL, ElasticSearch',
   },
   {
     company: 'Veropath',
